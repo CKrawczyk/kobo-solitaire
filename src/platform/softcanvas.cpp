@@ -1,6 +1,8 @@
 #include "platform/softcanvas.h"
 
 #include <cstdio>
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #define STB_TRUETYPE_IMPLEMENTATION
@@ -13,6 +15,11 @@ struct SoftCanvas::FontData {
     std::vector<uint8_t> bytes;
     stbtt_fontinfo info{};
     int ascent = 0, descent = 0, lineGap = 0;
+    float capFrac = 0;     // capital height / (ascent - descent)
+    float sizeFactor = 1;  // main faces: drawn this much larger so capitals match the fallback's
+    float scale(int sizePx) const {
+        return stbtt_ScaleForPixelHeight(&info, static_cast<float>(sizePx)) * sizeFactor;
+    }
 };
 
 // Maps the accent to RGB on color displays; falls back to the gray shade
@@ -62,6 +69,9 @@ std::shared_ptr<SoftCanvas::FontData> loadFont(const std::string& path) {
                         stbtt_GetFontOffsetForIndex(fd->bytes.data(), 0)))
         return nullptr;
     stbtt_GetFontVMetrics(&fd->info, &fd->ascent, &fd->descent, &fd->lineGap);
+    int x0, y0, x1, y1;
+    if (stbtt_GetCodepointBox(&fd->info, 'H', &x0, &y0, &x1, &y1) && fd->ascent > fd->descent)
+        fd->capFrac = static_cast<float>(y1) / static_cast<float>(fd->ascent - fd->descent);
     return fd;
 }
 
@@ -75,6 +85,14 @@ bool SoftCanvas::init(int width, int height, const std::string& fontPath,
     font_ = loadFont(fontPath);
     fontBold_ = loadFont(boldFontPath);
     if (!fontBold_) fontBold_ = font_;
+    const auto slash = fontPath.find_last_of('/');
+    const std::string dir = slash == std::string::npos ? "." : fontPath.substr(0, slash);
+    serif_[Regular] = loadFont(dir + "/Literata-Regular.ttf");
+    serif_[Bold] = loadFont(dir + "/Literata-Bold.ttf");
+    serif_[Italic] = loadFont(dir + "/Literata-Italic.ttf");
+    // A size means the same height of capitals in either family (Literata's line is taller).
+    for (auto& f : serif_)
+        if (f && f->capFrac > 0 && font_->capFrac > 0) f->sizeFactor = font_->capFrac / f->capFrac;
     return w_ > 0 && h_ > 0 && font_ != nullptr;
 }
 
@@ -147,10 +165,42 @@ void SoftCanvas::drawLine(Point a, Point b, int thicknessPx, uint8_t gray) {
     fillRect(r, gray, gray, gray);
 }
 
-int SoftCanvas::measureText(std::string_view text, int sizePx, bool bold) {
+void SoftCanvas::strokeSegment(float x0, float y0, float x1, float y1, float widthPx, uint8_t gray) {
+    const float half = widthPx / 2;
+    const int bx0 = std::max(0, static_cast<int>(std::floor(std::min(x0, x1) - half - 1)));
+    const int by0 = std::max(0, static_cast<int>(std::floor(std::min(y0, y1) - half - 1)));
+    const int bx1 = std::min(w_ - 1, static_cast<int>(std::ceil(std::max(x0, x1) + half + 1)));
+    const int by1 = std::min(h_ - 1, static_cast<int>(std::ceil(std::max(y0, y1) + half + 1)));
+    const float dx = x1 - x0, dy = y1 - y0, len2 = dx * dx + dy * dy;
+    for (int y = by0; y <= by1; ++y)
+        for (int x = bx0; x <= bx1; ++x) {
+            // Distance from the pixel's centre to the segment; coverage falls off over one pixel.
+            const float px = x + 0.5f - x0, py = y + 0.5f - y0;
+            float t = len2 > 0 ? (px * dx + py * dy) / len2 : 0;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            const float ex = px - t * dx, ey = py - t * dy;
+            const float cover = half + 0.5f - std::sqrt(ex * ex + ey * ey);
+            if (cover <= 0) continue;
+            const int a = cover >= 1 ? 255 : static_cast<int>(cover * 255);
+            uint8_t* p = px_.data() + (static_cast<size_t>(y) * w_ + x) * 4;
+            for (int k = 0; k < 3; ++k) {
+                // Keep the darker of what's there and this stroke, so joints don't darken twice.
+                const int v = (gray * a + p[k] * (255 - a)) / 255;
+                if (v < p[k]) p[k] = static_cast<uint8_t>(v);
+            }
+        }
+}
+
+const SoftCanvas::FontData& SoftCanvas::mainFont(Face f) const {
+    if (serif_[f]) return *serif_[f];
+    if (f == Italic && serif_[Regular]) return *serif_[Regular];
+    return f == Bold ? *fontBold_ : *font_;
+}
+
+int SoftCanvas::measureText(std::string_view text, int sizePx, bool bold, bool italic) {
     int w = 0;
     for (size_t i = 0; i < text.size();)
-        w += glyph(nextCodepoint(text, i), sizePx, bold).advance;
+        w += glyph(nextCodepoint(text, i), sizePx, faceOf(bold, italic)).advance;
     return w;
 }
 
@@ -160,10 +210,10 @@ void SoftCanvas::drawText(Rect r, std::string_view text, const TextStyle& style,
     uint8_t red, green, blue;
     resolveColor(style.shade, style.accent, colorDisplay, red, green, blue);
 
-    const FontData& fd = *(style.bold ? fontBold_ : font_);
-    float scale = stbtt_ScaleForPixelHeight(const_cast<stbtt_fontinfo*>(&fd.info),
-                                            static_cast<float>(style.sizePx));
-    int textW = measureText(text, style.sizePx, style.bold);
+    const Face face = faceOf(style.bold, style.italic);
+    const FontData& fd = mainFont(face);
+    float scale = fd.scale(style.sizePx);
+    int textW = measureText(text, style.sizePx, style.bold, style.italic);
     int penX = r.x;
     if (style.align == TextStyle::Align::Center)
         penX = r.x + (r.w - textW) / 2;
@@ -173,21 +223,24 @@ void SoftCanvas::drawText(Rect r, std::string_view text, const TextStyle& style,
     int baselineY = r.y + (r.h - fontH) / 2 + static_cast<int>(fd.ascent * scale + 0.5f);
 
     for (size_t i = 0; i < text.size();) {
-        const Glyph& g = glyph(nextCodepoint(text, i), style.sizePx, style.bold);
+        const Glyph& g = glyph(nextCodepoint(text, i), style.sizePx, face);
         blendGlyph(g, penX, baselineY, r, red, green, blue, style.rotate180);
         penX += g.advance;
     }
 }
 
-const SoftCanvas::Glyph& SoftCanvas::glyph(int codepoint, int sizePx, bool bold) {
-    uint64_t key = (static_cast<uint64_t>(codepoint) << 24) |
-                   (static_cast<uint64_t>(sizePx & 0x7FFFFF) << 1) | (bold ? 1 : 0);
+const SoftCanvas::Glyph& SoftCanvas::glyph(int codepoint, int sizePx, Face face) {
+    uint64_t key = (static_cast<uint64_t>(codepoint) << 26) |
+                   (static_cast<uint64_t>(sizePx & 0xFFFFFF) << 2) | static_cast<uint64_t>(face);
     auto it = glyphCache_.find(key);
     if (it != glyphCache_.end()) return it->second;
 
     Glyph g;
-    FontData& fd = *(bold ? fontBold_ : font_);
-    float scale = stbtt_ScaleForPixelHeight(&fd.info, static_cast<float>(sizePx));
+    // The main face, or the fallback for characters it lacks (the suit symbols, arrows).
+    const FontData* pick = &mainFont(face);
+    if (!stbtt_FindGlyphIndex(&pick->info, codepoint)) pick = (face == Bold ? fontBold_ : font_).get();
+    FontData& fd = *const_cast<FontData*>(pick);
+    float scale = fd.scale(sizePx);
     int adv = 0, lsb = 0;
     stbtt_GetCodepointHMetrics(&fd.info, codepoint, &adv, &lsb);
     g.advance = static_cast<int>(adv * scale + 0.5f);

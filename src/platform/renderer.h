@@ -42,6 +42,7 @@ struct TextStyle {
     // Draw upside down: laid out as usual in the rect, then turned 180 degrees about its centre
     // (bottom halves of playing cards).
     bool rotate180 = false;
+    bool italic = false;
 };
 
 struct DisplayInfo {
@@ -62,6 +63,11 @@ public:
     // Width in pixels of `text` drawn in `style` (for wrapping). Rough estimate by default.
     virtual int textWidth(std::string_view text, const TextStyle& style) {
         return static_cast<int>(text.size()) * style.sizePx / 2;
+    }
+    // Anti-aliased polyline through `points` (x, y pairs), round ends (icons). Backends without a
+    // canvas draw nothing.
+    virtual void strokePolyline(const float* xy, int points, float widthPx, Gray shade) {
+        (void)xy; (void)points; (void)widthPx; (void)shade;
     }
     // Rounded rectangle (cards). Backends without a canvas fall back to a plain rectangle.
     virtual void fillRoundRect(Rect r, int radius, Gray shade, Color accent = Color::None) {

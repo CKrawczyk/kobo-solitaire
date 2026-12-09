@@ -13,8 +13,8 @@ struct BoardGeometry {
     int columns = 7;
     int margin = 0, gap = 0;
     int cardW = 0, cardH = 0, radius = 0, border = 0;
-    int statusY = 0, statusH = 0;  // clock and battery line, above the buttons
-    int barY = 0, barH = 0;   // top button bar
+    int statusY = 0, statusH = 0;  // clock, game and battery line along the top (a rule under it)
+    int barY = 0, barH = 0;   // button bar along the bottom (a rule above it)
     int topY = 0;             // stock / waste / foundations row
     int tableauY = 0;         // first tableau card
     int bottom = 0;           // lowest usable y
@@ -24,6 +24,10 @@ struct BoardGeometry {
     int minUpDy = 0;          // squeezing never goes below this (rank and suit must stay readable)
 
     int colX(int col) const { return margin + col * (cardW + gap); }
+    // Button `i` of `count` in the bar, all the same width, edge to edge.
+    Rect barSlot(int i, int count) const {
+        return {width * i / count, barY, width * (i + 1) / count - width * i / count, barH};
+    }
 };
 
 // `columns`: 7 (Klondike, Spiderette) or 10 (Spider); cards are sized to fit them across.

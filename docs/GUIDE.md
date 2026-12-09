@@ -78,8 +78,9 @@ high to low, **Finish** plays the rest out.
 - **Tap the stock** (top left in Klondike, bottom right in Spiderette and Spider) to deal. In Klondike, tapping the empty stock turns the waste over
   (marked ↻).
 - **Undo** steps back one move at a time (up to 500 moves).
-- **New** lists the games (Klondike, Double Klondike, Spiderette, Spider, FreeCell, Demon, Pyramid, TriPeaks) to start one; it warns you if the
-  current game would be lost.
+- **New** opens a page listing the games (Klondike, Double Klondike, Spiderette, Spider, FreeCell,
+  Demon, Pyramid, TriPeaks), each with a line about it; tap one to start it. It warns you if the
+  current game would be lost; **Cancel** goes back to it.
 - **Exit** closes the game. It is saved after every move and reopens where you left off; with no
   saved game (the first time, or after a win), it opens a new Klondike game.
 
@@ -91,16 +92,22 @@ reader is paused, so the game switches it on through sysfs (`enable`), reads its
 times a second, and puts the switch back when it exits. `SOLITAIRE_GYRO=0` in `start.sh` turns
 this off.
 
-**Status line:** above the buttons, the time (as Kobo's bar shows it, e.g. 7:34 AM) and the
-battery level, updated each minute. (Kobo's own bar can't be used: Kobo's reader is paused while
-the game runs.)
+**Screen layout:** a status line along the top, with the time (as Kobo's bar shows it, e.g.
+7:34 AM) on the left, the battery on the right and, in the middle, the game, its draw mode or suits
+and the number of moves (Pyramid: which pass through the stock). It updates each minute. (Kobo's own
+bar can't be used: Kobo's reader is paused while the game runs.) The buttons are along the bottom:
+Exit, New, Undo, Draw 1 or Finish when they apply, and Settings.
+
+**Look:** text and card ranks are set in Literata (bundled, under the SIL Open Font License), the
+suit symbols and pips in DejaVu Sans. The pages (New game, Settings, Rules) and the game's messages
+share the same plain style: a serif title, thin rules, round buttons for settings.
 
 **Frontlight:** as in Kobo's books, slide a finger up the left edge of the screen for brighter, down
 for dimmer; "Brightness: 25%" shows in the middle of the status line while you slide. The game sets the light through sysfs
 (`/sys/class/backlight/mxc_msp430.0/brightness` on the Libra Colour) and puts it back to Kobo's
 level when it exits, so Kobo's own brightness setting still matches the light.
 
-**Settings** (in the bar) shows the settings for the game you're playing: the draw mode for new
+**Settings** (in the bottom bar) shows the settings for the game you're playing: the draw mode for new
 Klondike, Double Klondike and Demon games; the number of suits for new Spider games; whether
 Spider and Spiderette runs can mix suits; whether FreeCell sends cards to the foundations by
 itself; and, for every game, red suits in colour or as outlines (black and white), tap mode
@@ -169,7 +176,8 @@ orientation used, every tap and the tilt sensor's readings.
 | `src/core/game.*` | The rules engine: all eight games, undo, saving |
 | `src/core/settings.*` | Player settings |
 | `src/ui/board_view.*` | Board layout, card drawing, hit testing |
-| `src/ui/screens/` | Board, settings and rules screens |
+| `src/ui/screens/` | Game, New game, Settings and Rules screens |
+| `src/ui/page.*`, `src/ui/icons.*`, `src/ui/widgets.*` | The shared look: status line, page header, list rows, choices, bar icons, messages |
 | `src/app_shell.*`, `src/main.cpp` | Loading, saving, screen switching, main loop |
 | `src/platform/`, `src/persist/` | Screen, touch and file handling (from kobo-minesweeper) |
 | `tests/` | Unit tests |

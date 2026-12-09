@@ -39,6 +39,9 @@ public:
     void drawLine(Point a, Point b, int thicknessPx, Gray shade) override {
         if (!skipPixels) CanvasRenderer::drawLine(a, b, thicknessPx, shade);
     }
+    void strokePolyline(const float* xy, int points, float widthPx, Gray shade) override {
+        if (!skipPixels) CanvasRenderer::strokePolyline(xy, points, widthPx, shade);
+    }
     void flushPartial(Rect r) override { ++partials; last = r; }
     void flushFull() override { ++fulls; last = {0, 0, info_.width, info_.height}; }
     void save(const std::string& path) const {
@@ -57,6 +60,8 @@ private:
 
 namespace {
 Tap centre(Rect r) { return {r.x + r.w / 2, r.y + r.h / 2, false}; }
+// Buttons in the game's bar: Exit, New, Undo, Settings, and Draw 1 / Finish when they apply.
+int barButtons(const core::Game& g) { return g.canAutoFinish() || g.canSwitchToDrawOne() ? 5 : 4; }
 Tap upper(Rect r, int dy) { return {r.x + r.w / 2, r.y + dy, false}; }
 
 struct Rig {
@@ -154,12 +159,11 @@ int landscape(const std::string& out, const std::string& assets) {
     }
     rig.shot(out, "31-tripeaks-landscape-play");
     const auto& g = rig.view.geometry();
-    const int w = (g.width - 2 * g.margin - 5 * g.gap) / 6;
-    rig.tap({g.margin + w + g.gap + w / 2, g.barY + g.barH / 2, false});  // New
+    rig.tap(centre(g.barSlot(1, barButtons(app.game()))));  // New
     rig.shot(out, "32-landscape-game-list");
     app.showBoard();
     rig.settle();
-    rig.tap({g.margin + 3 * (w + g.gap) + w / 2, g.barY + g.barH / 2, false});  // Settings
+    rig.tap(centre(g.barSlot(barButtons(app.game()) - 1, barButtons(app.game()))));  // Settings
     rig.shot(out, "33-landscape-settings");
     app.push(std::make_unique<ui::RulesScreen>(app, core::Variant::TriPeaks));
     rig.settle();
@@ -198,9 +202,7 @@ int shots(const std::string& out, const std::string& assets) {
     rig.shot(out, "04-klondike-selected");
 
     // Draw 1 confirmation.
-    const int slotW = (g.width - 2 * g.margin - 4 * g.gap) / 5;
-    Rect extra{g.margin + 3 * (slotW + g.gap), g.barY, slotW, g.barH};
-    rig.tap(centre(extra));
+    rig.tap(centre(g.barSlot(3, 5)));  // Draw 1
     rig.shot(out, "05-draw1-confirm");
     rig.tap({rig.renderer.info().width / 2 + 150, 0, false});  // miss (modal): stays
     // Accept: the dialog's second button sits right of centre near its bottom.
@@ -239,6 +241,20 @@ int shots(const std::string& out, const std::string& assets) {
         app.showBoard();
         rig.settle();
         rig.shot(out, "09-spiderette-long-column");
+    }
+
+    // Spiderette with an empty column: the stock won't deal.
+    {
+        core::Layout l;
+        for (int c = 0; c < 6; ++c) l.tableau[c].push_back({static_cast<uint8_t>(c + 2), core::Suit::Clubs, true});
+        for (int i = 0; i < 7; ++i) l.stock.push_back({static_cast<uint8_t>(i + 1), core::Suit::Hearts, false});
+        app.game() = core::Game::withLayout(core::Variant::Spiderette, l, 1);
+        app.showBoard();
+        rig.settle();
+        rig.tap(centre(rig.view.stockRect(app.game())));
+        rig.shot(out, "09b-spiderette-cant-deal");
+        app.showBoard();
+        rig.settle();
     }
 
     spiderShots(rig, out, "");
@@ -385,21 +401,21 @@ int shots(const std::string& out, const std::string& assets) {
         rig.shot(out, half == 0 ? "13-cards-A-7" : "14-cards-8-K");
     }
 
-    // The bar's New button (second of six slots) with a game in progress: the game list.
+    // The bar's New button with a game in progress: the game list.
     app.startNewGame(core::Variant::Klondike);
     app.game().deal();
     app.showBoard();
     rig.settle();
     {
         const auto& g = rig.view.geometry();
-        const int w = (g.width - 2 * g.margin - 5 * g.gap) / 6;
-        rig.tap({g.margin + w + g.gap + w / 2, g.barY + g.barH / 2, false});
+        const int n = barButtons(app.game());
+        rig.tap(centre(g.barSlot(1, n)));
         rig.shot(out, "11-new-game-list");
-        rig.tap({g.margin + w + g.gap + w / 2, g.barY + g.barH / 2, false});  // modal: ignored
-        // Settings (fourth slot), from Klondike and from Spider.
+        rig.tap(centre(g.barSlot(1, n)));  // modal: ignored
+        // Settings (last in the bar), from Klondike and from Spider.
         app.showBoard();
         rig.settle();
-        rig.tap({g.margin + 3 * (w + g.gap) + w / 2, g.barY + g.barH / 2, false});
+        rig.tap(centre(g.barSlot(n - 1, n)));
         rig.shot(out, "12-settings-klondike");
     }
     app.push(std::make_unique<ui::SettingsScreen>(app, core::Variant::Spider));

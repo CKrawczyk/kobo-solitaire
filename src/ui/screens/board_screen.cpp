@@ -3,8 +3,11 @@
 #include <algorithm>
 #include <ctime>
 #include <string>
+#include <vector>
 
 #include "ui/app.h"
+#include "ui/page.h"
+#include "ui/screens/new_game_screen.h"
 #include "ui/screens/settings_screen.h"
 
 namespace solitaire::ui {
@@ -22,53 +25,46 @@ BoardScreen::BoardScreen(App& app)
 
 Rect BoardScreen::statusArea() const {
     const BoardGeometry& g = view_.geometry();
-    return {0, 0, g.width, g.statusY + g.statusH};
+    return {0, 0, g.width, statusLineHeight(app_.theme())};
 }
 
 namespace {
-// "7:34 AM", as Kobo's own status bar shows it.
-std::string clockText() {
-    std::time_t now = std::time(nullptr);
-    std::tm local{};
-    localtime_r(&now, &local);
-    char buf[16];
-    std::strftime(buf, sizeof buf, "%I:%M %p", &local);
-    std::string s = buf;
-    if (!s.empty() && s[0] == '0') s.erase(0, 1);
-    return s;
+std::string plural(int n, const char* one, const char* many) {
+    return std::to_string(n) + " " + (n == 1 ? one : many);
 }
 }  // namespace
 
-std::string BoardScreen::statusText() {
-    BatteryStatus b = app_.battery();
-    std::string s = clockText() + "|";
-    if (b.percent >= 0) s += (b.charging ? "Charging  " : "") + std::to_string(b.percent) + "%";
-    return s;
+std::vector<std::string> BoardScreen::gameTexts() const {
+    // The game, its mode and progress, longest first: the first that fits is shown.
+    const core::Game& game = app_.game();
+    const Variant v = game.variant();
+    std::string name = v == Variant::Klondike         ? "Klondike"
+                       : v == Variant::DoubleKlondike ? "Double Klondike"
+                       : v == Variant::Spiderette     ? "Spiderette"
+                       : v == Variant::Spider         ? "Spider"
+                       : v == Variant::FreeCell       ? "FreeCell"
+                       : v == Variant::Demon          ? "Demon"
+                       : v == Variant::Pyramid        ? "Pyramid"
+                                                      : "TriPeaks";
+    std::string mode;
+    if (v == Variant::Spider) mode = plural(game.suits(), "suit", "suits");
+    else if (core::isKlondikeFamily(v) || v == Variant::Demon) mode = game.drawCount() == 3 ? "Draw 3" : "Draw 1";
+    std::string progress = v == Variant::Pyramid
+                               ? "Pass " + std::to_string(game.layout().passes) + " of " + std::to_string(core::kPyramidPasses)
+                               : plural(game.moves(), "move", "moves");
+    const std::string dot = " · ";
+    std::vector<std::string> out;
+    if (!mode.empty()) out.push_back(name + dot + mode + dot + progress);
+    out.push_back(name + dot + progress);
+    out.push_back(progress);
+    return out;
 }
 
+std::string BoardScreen::statusText() { return statusKey(app_.battery(), gameTexts()); }
+
 void BoardScreen::drawStatus(Renderer& r, const Theme& t) {
-    const BoardGeometry& g = view_.geometry();
     shownStatus_ = statusText();
-    const size_t bar = shownStatus_.find('|');
-    const std::string clock = shownStatus_.substr(0, bar), battery = shownStatus_.substr(bar + 1);
-    TextStyle st;
-    st.sizePx = t.smallPx;
-    st.shade = Gray::Dark;
-    st.align = TextStyle::Align::Left;
-    r.drawText({g.margin, g.statusY, g.width / 2, g.statusH}, clock, st);
-    if (battery.empty()) return;
-    // A small battery: outline, tip, and a fill for the level; the percentage to its left.
-    BatteryStatus b = app_.battery();
-    const int ih = g.statusH * 55 / 100, iw = ih * 2, tip = std::max(2, ih / 5);
-    const int ix = g.width - g.margin - iw - tip, iy = g.statusY + (g.statusH - ih) / 2;
-    const int line = std::max(2, t.thinLine);
-    r.fillRect({ix, iy, iw, ih}, Gray::Dark);
-    r.fillRect({ix + line, iy + line, iw - 2 * line, ih - 2 * line}, Gray::White);
-    r.fillRect({ix + iw, iy + ih / 4, tip, ih / 2}, Gray::Dark);
-    const int inner = iw - 4 * line;
-    r.fillRect({ix + 2 * line, iy + 2 * line, inner * std::max(0, b.percent) / 100, ih - 4 * line}, Gray::Dark);
-    st.align = TextStyle::Align::Right;
-    r.drawText({g.width / 2, g.statusY, ix - t.gap - g.width / 2, g.statusH}, battery, st);
+    drawStatusLine(r, t, view_.geometry().width, app_.battery(), gameTexts());
 }
 
 void BoardScreen::onTick(uint32_t) {
@@ -79,70 +75,54 @@ void BoardScreen::onTick(uint32_t) {
 
 Rect BoardScreen::barArea() const {
     const BoardGeometry& g = view_.geometry();
-    return {0, 0, g.width, g.barY + g.barH + g.margin / 2};
+    return {0, g.barY - app_.theme().thinLine, g.width, g.barH + app_.theme().thinLine};
 }
 
 void BoardScreen::layoutBar() {
     const BoardGeometry& g = view_.geometry();
-    const Theme& t = app_.theme();
     const core::Game& game = app_.game();
-    const int slots = 6;
-    const int w = (g.width - 2 * g.margin - (slots - 1) * g.gap) / slots;
-    auto slot = [&](int i) { return Rect{g.margin + i * (w + g.gap), g.barY, w, g.barH}; };
-    exit_.rect = slot(0);
-    exit_.label = "Exit";
-    new_.rect = slot(1);
-    new_.label = "New";
-    undo_.rect = slot(2);
-    undo_.label = "Undo";
-    undo_.enabled = game.canUndo();
-    settings_.rect = slot(3);
-    settings_.label = "Settings";
-    extra_.rect = slot(4);
+    extra_.enabled = true;
     if (game.canAutoFinish()) {
         extra_.label = "Finish";
-        extra_.enabled = true;
+        extraIcon_ = Icon::Finish;
     } else if (game.canSwitchToDrawOne()) {
         extra_.label = "Draw 1";
-        extra_.enabled = true;
+        extraIcon_ = Icon::DrawOne;
     } else {
         extra_.label = "";
         extra_.enabled = false;
     }
-    // With no Draw 1 / Finish button, the status text gets that space too ("Spider 4 suits").
-    status_ = extra_.label.empty() ? slot(4).unite(slot(5)) : slot(5);
-    for (Button* b : {&exit_, &new_, &undo_, &settings_, &extra_}) b->textPx = t.textPx * 8 / 10;
+    // Exit, New, Undo, [Draw 1 / Finish], Settings: equal parts of the width.
+    const int n = extra_.enabled ? 5 : 4;
+    exit_ = {g.barSlot(0, n), "Exit"};
+    new_ = {g.barSlot(1, n), "New"};
+    undo_ = {g.barSlot(2, n), "Undo"};
+    undo_.enabled = game.canUndo();
+    if (extra_.enabled) extra_.rect = g.barSlot(3, n);
+    else extra_.rect = {};
+    settings_ = {g.barSlot(n - 1, n), "Settings"};
 }
 
 void BoardScreen::drawBar(Renderer& r, const Theme& t) {
     layoutBar();
-    exit_.draw(r, t);
-    new_.draw(r, t);
-    undo_.draw(r, t);
-    settings_.draw(r, t);
-    if (!extra_.label.empty()) extra_.draw(r, t);
-
-    const core::Game& game = app_.game();
-    std::string mode = game.variant() == Variant::Spiderette ? "Spiderette"
-                       : game.variant() == Variant::FreeCell ? "FreeCell"
-                       : game.variant() == Variant::Pyramid  ? "Pyramid"
-                       : game.variant() == Variant::TriPeaks ? "TriPeaks"
-                       : game.variant() == Variant::Spider
-                           ? "Spider " + std::to_string(game.suits()) + (game.suits() == 1 ? " suit" : " suits")
-                       : game.drawCount() == 3 ? "Draw 3"
-                                               : "Draw 1";
-    Label top, bottom;
-    top.rect = {status_.x, status_.y, status_.w, status_.h / 2};
-    top.text = mode;
-    top.sizePx = t.smallPx;
-    top.bold = true;
-    bottom.rect = {status_.x, status_.y + status_.h / 2, status_.w, status_.h / 2};
-    bottom.text = std::to_string(game.moves()) + (game.moves() == 1 ? " move" : " moves");
-    if (game.variant() == Variant::Pyramid)
-        bottom.text = "Pass " + std::to_string(game.layout().passes) + " of " + std::to_string(core::kPyramidPasses);
-    bottom.sizePx = t.smallPx;
-    top.draw(r, t);
-    bottom.draw(r, t);
+    const BoardGeometry& g = view_.geometry();
+    r.fillRect({0, g.barY - t.thinLine, g.width, t.thinLine}, Gray::Black);  // a rule above the bar
+    auto tool = [&](const Button& b, Icon icon) {
+        // An icon over its label, no box: the whole slot is the button.
+        const Gray shade = b.enabled ? Gray::Black : Gray::Mid;
+        const int iconPx = b.rect.h * 40 / 100, labelPx = t.smallPx;
+        const int top = b.rect.y + (b.rect.h - iconPx - labelPx - t.gap) / 2;
+        drawIcon(r, icon, {b.rect.x, top, b.rect.w, iconPx}, static_cast<float>(t.mm(0.45)), shade);
+        TextStyle st;
+        st.sizePx = labelPx;
+        st.shade = shade;
+        r.drawText({b.rect.x, top + iconPx + t.gap / 2, b.rect.w, labelPx + t.gap}, b.label, st);
+    };
+    tool(exit_, Icon::Exit);
+    tool(new_, Icon::New);
+    tool(undo_, Icon::Undo);
+    if (extra_.enabled) tool(extra_, extraIcon_);
+    tool(settings_, Icon::Settings);
 }
 
 void BoardScreen::draw() {
@@ -180,18 +160,12 @@ void BoardScreen::openDialog(Ask kind) {
     const core::Game& g = app_.game();
     const Rect previous = dialog_ ? dialog_->box() : Rect{};
     switch (kind) {
-        case Ask::PickGame: {
-            const core::Settings& s = app_.settings();
-            const bool inProgress = g.moves() > 0 && !g.isWon();
-            dialog_ = Dialog::choice(
-                "New game", inProgress ? "This game will be lost." : "",
-                {s.klondikeDraw == 1 ? "Klondike (Draw 1)" : "Klondike (Draw 3)",
-                 s.klondikeDraw == 1 ? "Double Klondike (Draw 1)" : "Double Klondike (Draw 3)", "Spiderette",
-                 "Spider (" + std::to_string(s.spiderSuits) + (s.spiderSuits == 1 ? " suit)" : " suits)"),
-                 "FreeCell", s.klondikeDraw == 1 ? "Demon (Draw 1)" : "Demon (Draw 3)", "Pyramid", "TriPeaks",
-                 "Cancel"});
-            break;
-        }
+        case Ask::PickGame:  // a page of its own
+            dialog_.reset();
+            ask_ = Ask::None;
+            selection_.reset();
+            app_.push(std::make_unique<NewGameScreen>(app_));
+            return;
         case Ask::DrawOne:
             dialog_ = Dialog::confirm("Switch to Draw 1?",
                                       "You can't switch back to Draw 3\nfor this game.", "Cancel",
@@ -216,7 +190,7 @@ void BoardScreen::openDialog(Ask kind) {
 void BoardScreen::afterChange(Rect dirty) {
     app_.saveGame();
     const int pad = app_.theme().mm(1.5);
-    dirty = inflate(dirty, pad).unite(barArea());
+    dirty = inflate(dirty, pad).unite(barArea()).unite(statusArea());
     if (app_.game().isWon()) {
         draw();
         app_.renderer().flushFull();
@@ -262,17 +236,7 @@ void BoardScreen::onTap(Tap tap) {
         dialog_.reset();
         ask_ = Ask::None;
         switch (kind) {
-            case Ask::PickGame: {
-                static const Variant games[] = {Variant::Klondike, Variant::DoubleKlondike,
-                                                Variant::Spiderette, Variant::Spider, Variant::FreeCell,
-                                                Variant::Demon, Variant::Pyramid, Variant::TriPeaks};
-                if (b < 8) {
-                    app_.startNewGame(games[b]);
-                    app_.showBoard();  // replaces this screen; nothing below may touch members
-                    return;
-                }
-                break;  // Cancel
-            }
+            case Ask::PickGame: break;
             case Ask::DrawOne:
                 if (b == 1) {
                     game.switchToDrawOne();

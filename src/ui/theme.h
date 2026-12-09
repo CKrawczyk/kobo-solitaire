@@ -20,6 +20,7 @@ struct Theme {
     int textPx = 0;    // buttons, labels
     int smallPx = 0;   // secondary text
 
+    int statusH = 0;    // the clock and battery line along the top of the game screen
     int thinLine = 0;   // thin divider/grid line
     int thickLine = 0;  // emphasized divider/grid line
 

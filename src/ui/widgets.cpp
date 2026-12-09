@@ -75,58 +75,62 @@ Dialog Dialog::choice(std::string title, std::string message, std::vector<std::s
 }
 
 void Dialog::layout(const Theme& t, const DisplayInfo& d) {
-    int lines = message_.empty() ? 0 : static_cast<int>(splitLines(message_).size());
-    int lineH = t.textPx + t.textPx / 2;
-    int w = d.width - 4 * t.touchTargetPx / 2;
-    int maxW = t.mm(95.0);
-    if (w > maxW) w = maxW;
-    int n = static_cast<int>(buttons_.size());
-    const int rowH = t.touchTargetPx + t.gap * 2;  // stacked buttons
-    // A long list that won't fit the height (landscape) goes in two columns.
+    // A plain panel: the title and message, then the buttons along the bottom edge to edge,
+    // divided by rules (stacked lists: one row each).
+    const int lines = message_.empty() ? 0 : static_cast<int>(splitLines(message_).size());
+    const int lineH = t.textPx * 3 / 2;
+    int w = std::min(d.width - 2 * t.touchTargetPx, t.mm(95.0));
+    const int n = static_cast<int>(buttons_.size());
+    const int rowH = t.touchTargetPx;
     int cols = 1, rows = n;
-    auto heightFor = [&](int r) {
-        return t.pad * 2 + t.touchTargetPx + lines * lineH + t.gap + (stacked_ ? r * rowH - t.gap * 2 : t.touchTargetPx) + t.pad;
-    };
-    if (stacked_ && heightFor(n) > d.height - 2 * t.pad) {
+    const int textH = t.mm(4) + t.titlePx * 8 / 10 * 14 / 10 + lines * lineH + t.mm(4);
+    auto heightFor = [&](int r) { return textH + (stacked_ ? r * rowH : rowH); };
+    if (stacked_ && heightFor(n) > d.height - 2 * t.pad) {  // a long list sideways: two columns
         cols = 2;
         rows = (n + 1) / 2;
-        w = std::min(d.width - 2 * t.touchTargetPx, 2 * maxW);
+        w = std::min(d.width - 2 * t.touchTargetPx, 2 * t.mm(95.0));
     }
-    int h = heightFor(rows);
+    const int h = heightFor(rows);
     box_ = {(d.width - w) / 2, (d.height - h) / 2, w, h};
-
+    const int by = box_.y + textH;
     if (stacked_) {
-        const int by = box_.y + h - t.pad - (rows * rowH - t.gap * 2);
-        const int bw = (w - (cols + 1) * t.pad) / cols;
         for (int i = 0; i < n; ++i)
-            buttons_[i].rect = {box_.x + t.pad + (i / rows) * (bw + t.pad), by + (i % rows) * rowH, bw, t.touchTargetPx};
+            buttons_[i].rect = {box_.x + (i / rows) * (w / cols), by + (i % rows) * rowH, w / cols, rowH};
         return;
     }
-    int bw = (w - (n + 1) * t.pad) / n;
-    int by = box_.y + h - t.pad - t.touchTargetPx;
     for (int i = 0; i < n; ++i)
-        buttons_[i].rect = {box_.x + t.pad + i * (bw + t.pad), by, bw, t.touchTargetPx};
+        buttons_[i].rect = {box_.x + w * i / n, by, w * (i + 1) / n - w * i / n, rowH};
 }
 
 void Dialog::draw(Renderer& r, const Theme& t) const {
     r.fillRect(box_, Gray::White);
-    drawFrame(r, box_, t.mm(0.6), Gray::Black);
+    drawFrame(r, box_, t.mm(0.5), Gray::Black);
 
-    Rect title = {box_.x + t.pad, box_.y + t.pad, box_.w - 2 * t.pad, t.touchTargetPx};
     TextStyle st;
-    st.sizePx = t.textPx;
+    st.sizePx = t.titlePx * 8 / 10;
     st.bold = true;
-    r.drawText(title, title_, st);
-
-    int lineH = t.textPx + t.textPx / 2;
-    int y = title.y + title.h + t.gap / 2;
+    const int titleH = st.sizePx * 14 / 10;
+    int y = box_.y + t.mm(4);
+    r.drawText({box_.x + t.pad, y, box_.w - 2 * t.pad, titleH}, title_, st);
+    y += titleH;
+    const int lineH = t.textPx * 3 / 2;
     st.bold = false;
+    st.sizePx = t.textPx;
     for (const std::string& line : splitLines(message_)) {
         r.drawText({box_.x + t.pad, y, box_.w - 2 * t.pad, lineH}, line, st);
         y += lineH;
     }
-    for (const Button& b : buttons_)
-        b.draw(r, t);
+    // Buttons: a rule over each, a rule between neighbours.
+    const int line = std::max(2, t.thinLine);
+    for (size_t i = 0; i < buttons_.size(); ++i) {
+        const Button& b = buttons_[i];
+        r.fillRect({b.rect.x, b.rect.y, b.rect.w, line}, Gray::Black);
+        if (b.rect.x > box_.x) r.fillRect({b.rect.x, b.rect.y, line, b.rect.h}, Gray::Black);
+        TextStyle bs;
+        bs.sizePx = t.textPx;
+        bs.shade = b.enabled ? Gray::Black : Gray::Mid;
+        r.drawText(b.rect, b.label, bs);
+    }
 }
 
 int Dialog::hitButton(Tap tap) const {

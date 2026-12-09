@@ -134,12 +134,12 @@ int main(int argc, char** argv) {
         const auto d = renderer.info();
         // In the middle of the status line, between the clock and the battery, as Kobo's books do
         // (same place and size as BoardView's status line).
-        const int w = t.mm(50), h = t.mm(4.6);
-        lightBox = {(d.width - w) / 2, t.pad / 2, w, h};
+        const int w = t.mm(50), h = t.statusH;
+        lightBox = {(d.width - w) / 2, 0, w, h};
         renderer.fillRect(lightBox, solitaire::Gray::White);
         solitaire::TextStyle st;
         st.sizePx = t.smallPx;
-        st.shade = solitaire::Gray::Dark;
+        st.shade = solitaire::Gray::Black;
         renderer.drawText(lightBox, "Brightness: " + std::to_string(p) + "%", st);
         renderer.flushPartial(lightBox);
         lightShownUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500);

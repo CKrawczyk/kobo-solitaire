@@ -15,6 +15,7 @@ Theme makeTheme(const DisplayInfo& d, const std::string& assetsDir) {
     t.textPx = t.mm(4.2);
     t.smallPx = t.mm(3.2);
 
+    t.statusH = t.mm(5.8);
     t.thinLine = t.mm(0.25);
     t.thickLine = t.mm(0.7);
 

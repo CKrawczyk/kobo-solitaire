@@ -41,13 +41,13 @@ BoardGeometry computeGeometry(const DisplayInfo& d, const Theme& t, int columns)
     g.cardH = g.cardW * 3 / 2;  // a little taller than a real card: room for a big index
     g.radius = std::max(4, g.cardW / 12);
     g.border = std::max(2, t.mm(0.25));
-    g.statusY = t.pad / 2;
-    g.statusH = t.mm(4.6);
-    g.barY = g.statusY + g.statusH + t.pad / 2;
-    g.barH = t.mm(8.5);
-    g.topY = g.barY + g.barH + t.pad;
+    g.statusY = 0;
+    g.statusH = t.statusH;
+    g.barH = t.mm(11.5);
+    g.barY = d.height - g.barH;
+    g.topY = g.statusY + g.statusH + t.mm(2.5);
     g.tableauY = g.topY + g.cardH + t.mm(3.0);
-    g.bottom = d.height - t.pad;
+    g.bottom = g.barY - t.pad;
     g.bottomRowY = g.bottom - g.cardH;
     g.fanDx = g.cardW * 40 / 100;  // wide enough to read "10" on the cards underneath
     g.downDy = g.cardH * 11 / 100;
@@ -326,7 +326,8 @@ void BoardView::drawCard(Renderer& r, const Theme& t, Rect b, const Card& c) con
         // Wider than the one-digit column (anchored at the card's edge, either way up).
         const int w10 = b.w * 22 / 100;
         const Rect tb{rotated ? box.x + box.w - w10 : box.x, box.y, w10, box.h};
-        const int half = tb.w / 2, tuck = b.w * 3 / 200;  // pull the digits together
+        // Literata's serifed 1 needs a hair of space before the 0 (no pulling together).
+        const int half = tb.w / 2, tuck = -std::max(1, b.w / 100);
         const Rect left{tb.x, tb.y, half + tuck, tb.h};
         const Rect right{tb.x + half - tuck, tb.y, tb.w - half + tuck, tb.h};
         // Alignment applies before the 180-degree turn, which mirrors it.

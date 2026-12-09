@@ -1,8 +1,10 @@
 #pragma once
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "ui/board_view.h"
+#include "ui/icons.h"
 #include "ui/screens/screen.h"
 #include "ui/widgets.h"
 
@@ -34,7 +36,8 @@ private:
     void autoFinish();
     Rect barArea() const;
     Rect statusArea() const;
-    std::string statusText();  // what the clock and battery line shows now
+    std::string statusText();  // what the status line shows now (clock|game|battery)
+    std::vector<std::string> gameTexts() const;  // the game's part of it, longest first
     void drawStatus(Renderer& r, const Theme& t);
 
     BoardView view_;
@@ -43,7 +46,7 @@ private:
     std::optional<Dialog> dialog_;
 
     Button exit_{}, new_{}, undo_{}, settings_{}, extra_{};  // extra: "Draw 1" (Klondike Draw 3) or "Finish"
-    Rect status_{};
+    Icon extraIcon_ = Icon::Finish;
     std::string shownStatus_;  // clock/battery as last drawn
 };
 

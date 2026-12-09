@@ -1,5 +1,7 @@
 #include "ui/screens/rules_screen.h"
 
+#include <algorithm>
+
 #include "ui/app.h"
 
 namespace solitaire::ui {
@@ -111,51 +113,52 @@ void RulesScreen::draw() {
     Renderer& r = app_.renderer();
     const Theme& t = app_.theme();
     DisplayInfo d = r.info();
-    r.fillRect({0, 0, d.width, d.height}, Gray::White);
+    drawHeader(RulesScreen::title(game_), "");
 
-    Label title;
-    title.rect = {t.pad, t.pad * 2, d.width - 2 * t.pad, t.titlePx};
-    title.text = RulesScreen::title(game_) + ": rules";
-    title.bold = true;
-    title.sizePx = t.titlePx;
-    title.draw(r, t);
-
-    // Word-wrapped paragraphs.
+    // Word-wrapped paragraphs, at the text size if they fit, otherwise a little smaller.
     TextStyle st;
-    st.sizePx = t.textPx;
     st.align = TextStyle::Align::Left;
-    const int width = d.width - 2 * t.pad;
-    const int lineH = t.textPx * 3 / 2;
-    const int h = t.touchTargetPx;
-    back_.rect = {t.pad, d.height - t.pad - h, d.width - 2 * t.pad, h};
+    const int m = margin();
+    const int width = d.width - 2 * m;
+    back_.rect = {0, d.height - t.touchTargetPx - t.mm(3), d.width, t.touchTargetPx};
     back_.label = "Back";
-    int y = t.pad * 2 + t.titlePx + t.gap * 3;
-    for (const std::string& para : paragraphs(game_)) {
-        std::string line, word;
-        auto flush = [&]() {
-            if (y + lineH <= back_.rect.y - t.gap) r.drawText({t.pad, y, width, lineH}, line, st);
-            y += lineH;
-            line.clear();
-        };
-        size_t i = 0;
-        while (i <= para.size()) {
-            if (i == para.size() || para[i] == ' ') {
-                std::string trial = line.empty() ? word : line + " " + word;
-                if (!line.empty() && r.textWidth(trial, st) > width) {
-                    flush();
-                    line = word;
+    const int top = headerHeight(false);
+    const int limit = back_.rect.y - t.gap;
+    r.fillRect({m, top - t.thinLine - t.mm(1), width, t.thinLine}, Gray::Black);
+    // Lays the paragraphs out at `size`; draws them if `draw`. Returns the y they end at.
+    auto pass = [&](int size, bool draw) {
+        st.sizePx = size;
+        const int lineH = size * 3 / 2;
+        int y = top;
+        for (const std::string& para : paragraphs(game_)) {
+            std::string line, word;
+            auto flush = [&]() {
+                if (draw && y + lineH <= limit) r.drawText({m, y, width, lineH}, line, st);
+                y += lineH;
+                line.clear();
+            };
+            for (size_t i = 0; i <= para.size(); ++i) {
+                if (i == para.size() || para[i] == ' ') {
+                    std::string trial = line.empty() ? word : line + " " + word;
+                    if (!line.empty() && r.textWidth(trial, st) > width) {
+                        flush();
+                        line = word;
+                    } else {
+                        line = trial;
+                    }
+                    word.clear();
                 } else {
-                    line = trial;
+                    word += para[i];
                 }
-                word.clear();
-            } else {
-                word += para[i];
             }
-            ++i;
+            if (!line.empty()) flush();
+            y += size / 2;
         }
-        if (!line.empty()) flush();
-        y += t.gap * 2;
-    }
+        return y - size / 2;
+    };
+    int size = t.textPx;
+    while (size > t.smallPx && pass(size, false) > limit) size -= std::max(1, t.textPx / 20);
+    pass(size, true);
 
     back_.draw(r, t);
 }

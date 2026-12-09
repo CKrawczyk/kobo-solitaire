@@ -3,15 +3,14 @@
 #include <vector>
 
 #include "core/game.h"
-#include "ui/screens/screen.h"
-#include "ui/widgets.h"
+#include "ui/page.h"
 
 namespace solitaire::ui {
 
 // The basic rules of one game, in plain words (opened from Settings), with a Back button.
-class RulesScreen : public Screen {
+class RulesScreen : public Page {
 public:
-    RulesScreen(App& app, core::Variant game) : Screen(app), game_(game) {}
+    RulesScreen(App& app, core::Variant game) : Page(app), game_(game) {}
     void draw() override;
     void onTap(Tap tap) override;
 
@@ -21,7 +20,7 @@ public:
 
 private:
     core::Variant game_;
-    Button back_{};
+    TextButton back_{};
 };
 
 }  // namespace solitaire::ui

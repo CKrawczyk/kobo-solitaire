@@ -28,7 +28,14 @@ public:
     }
 
     int textWidth(std::string_view text, const TextStyle& style) override {
-        return canvas_.measureText(text, style.sizePx, style.bold);
+        return canvas_.measureText(text, style.sizePx, style.bold, style.italic);
+    }
+    void strokePolyline(const float* xy, int points, float widthPx, Gray shade) override {
+        for (int i = 0; i + 1 < points; ++i)
+            canvas_.strokeSegment(xy[2 * i], xy[2 * i + 1], xy[2 * i + 2], xy[2 * i + 3], widthPx,
+                                  static_cast<uint8_t>(shade));
+        if (points == 1)
+            canvas_.strokeSegment(xy[0], xy[1], xy[0], xy[1], widthPx, static_cast<uint8_t>(shade));
     }
 
     SoftCanvas& canvas() { return canvas_; }

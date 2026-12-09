@@ -1,30 +1,33 @@
 #pragma once
+#include <vector>
+
 #include "core/game.h"
-#include "ui/screens/screen.h"
-#include "ui/widgets.h"
+#include "ui/page.h"
 
 namespace solitaire::ui {
 
 // Settings for the game being played: the shared ones (red suits, tapping, refreshes) plus the
 // draw mode for Klondike or the number of suits for Spider (both apply to new games).
-class SettingsScreen : public Screen {
+class SettingsScreen : public Page {
 public:
-    SettingsScreen(App& app, core::Variant game) : Screen(app), game_(game) {}
+    SettingsScreen(App& app, core::Variant game) : Page(app), game_(game) {}
     void draw() override;
     void onTap(Tap tap) override;
 
 private:
+    // One setting: a heading over its choices; `apply` sets the chosen one.
+    struct Section {
+        std::string heading;
+        Rect headingRect;
+        std::vector<Choice> choices;
+        int chosen = -1;
+        void (*apply)(core::Settings&, int) = nullptr;
+    };
     void layout();
 
-    Rect drawLabel_{}, suitsLabel_{}, autoLabel_{}, runsLabel_{}, colourLabel_{}, tapLabel_{}, refreshLabel_{};
-    Button draw1_{}, draw3_{};
-    Button suits1_{}, suits2_{}, suits4_{};
-    Button autoOn_{}, autoOff_{};
-    Button runsMixed_{}, runsSuit_{};
-    Button colour_{}, blackWhite_{};
-    Button selectPlace_{}, oneTap_{};
-    Button refresh5_{}, refresh10_{}, refresh25_{}, refreshNever_{};
-    Button rules_{}, back_{};
+    std::vector<Section> sections_;
+    ListRow rules_{};
+    TextButton back_{};
     core::Variant game_;
 };
 

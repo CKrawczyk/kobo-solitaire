@@ -35,6 +35,9 @@ add_library(solitaire_ui STATIC
   src/ui/theme.cpp
   src/ui/widgets.cpp
   src/ui/board_view.cpp
+  src/ui/icons.cpp
+  src/ui/page.cpp
+  src/ui/screens/new_game_screen.cpp
   src/ui/screens/board_screen.cpp
   src/ui/screens/settings_screen.cpp
   src/ui/screens/rules_screen.cpp

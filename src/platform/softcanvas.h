@@ -25,6 +25,9 @@ class SoftCanvas {
 public:
     struct FontData;  // stbtt_fontinfo + file bytes (definition in .cpp)
 
+    // fontPath / boldFontPath: the fallback faces (DejaVu Sans: suit symbols and anything else
+    // the main faces lack). The main faces are Literata Regular, Bold and Italic, found next to
+    // fontPath when present; without them the fallback faces are used for everything.
     bool init(int width, int height, const std::string& fontPath,
               const std::string& boldFontPath);
 
@@ -43,8 +46,10 @@ public:
     // Rectangle with anti-aliased rounded corners, blended over what is already there.
     void fillRoundRect(Rect r, int radius, uint8_t red, uint8_t green, uint8_t blue);
     void drawLine(Point a, Point b, int thicknessPx, uint8_t gray);  // axis-aligned
+    // Anti-aliased line of any angle with round ends (icons), blended over what is there.
+    void strokeSegment(float x0, float y0, float x1, float y1, float widthPx, uint8_t gray);
     void drawText(Rect r, std::string_view text, const TextStyle& style, bool colorDisplay);
-    int measureText(std::string_view text, int sizePx, bool bold);
+    int measureText(std::string_view text, int sizePx, bool bold, bool italic = false);
 
 private:
     struct Glyph {
@@ -53,13 +58,17 @@ private:
         std::vector<uint8_t> alpha;
     };
 
-    const Glyph& glyph(int codepoint, int sizePx, bool bold);
+    enum Face { Regular = 0, Bold = 1, Italic = 2 };
+    static Face faceOf(bool bold, bool italic) { return bold ? Bold : italic ? Italic : Regular; }
+    const FontData& mainFont(Face f) const;
+    const Glyph& glyph(int codepoint, int sizePx, Face face);
     void blendGlyph(const Glyph& g, int penX, int baselineY, const Rect& clip,
                     uint8_t red, uint8_t green, uint8_t blue, bool rotate180);
 
     int w_ = 0, h_ = 0;
     std::vector<uint8_t> px_;
-    std::shared_ptr<FontData> font_, fontBold_;
+    std::shared_ptr<FontData> font_, fontBold_;  // fallback (sans)
+    std::shared_ptr<FontData> serif_[3];         // main faces, by Face (may be missing)
     std::map<uint64_t, Glyph> glyphCache_;
 };
 

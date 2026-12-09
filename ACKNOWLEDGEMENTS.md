@@ -6,7 +6,8 @@
 | [FBInk](https://github.com/NiLuJe/FBInk) | NiLuJe | GPLv3+ | Drawing to the Kobo's e-ink screen. Linked into the device binary. |
 | [i2c-tools](https://www.kernel.org/pub/software/utils/i2c-tools/) (libi2c) | Jean Delvare and contributors | LGPL 2.1+ | Needed by FBInk on Kobo. Linked into the device binary. |
 | [koxtoolchain](https://github.com/koreader/koxtoolchain) | NiLuJe and the KOReader team | — | The Kobo cross-compiler used to build the device binary. |
-| [DejaVu fonts](https://dejavu-fonts.github.io/) | DejaVu authors | Bitstream Vera / public domain changes, see `dist/.adds/solitaire/assets/FONT-LICENSE.txt` | All text and the card suit symbols. |
+| [Literata](https://github.com/googlefonts/literata) | The Literata Project Authors | SIL Open Font License 1.1, see `dist/.adds/solitaire/assets/LITERATA-LICENSE.txt` | All text and the card ranks. Regular, Bold and Italic, cut down to Latin characters. |
+| [DejaVu fonts](https://dejavu-fonts.github.io/) | DejaVu authors | Bitstream Vera / public domain changes, see `dist/.adds/solitaire/assets/FONT-LICENSE.txt` | The card suit symbols, and any character Literata lacks. |
 | [nlohmann/json](https://github.com/nlohmann/json) | Niels Lohmann | MIT | Saved games and settings. |
 | [stb_truetype](https://github.com/nothings/stb) | Sean Barrett | Public domain / MIT | Text rendering. |
 | [doctest](https://github.com/doctest/doctest) | Viktor Kirilov | MIT | Unit tests (not in the device binary). |
