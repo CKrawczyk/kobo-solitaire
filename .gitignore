@@ -1,0 +1,6 @@
+# Build output
+/build/
+/dist/solitaire.zip
+# Local editor / OS files
+.DS_Store
+._*

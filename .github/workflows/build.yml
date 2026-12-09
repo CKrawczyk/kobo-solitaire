@@ -1,0 +1,74 @@
+# On every push and pull request: unit tests and touch play-tests on Linux, then the Kobo build.
+# Pushing a tag such as v0.14.0 also creates a GitHub release with the install zip attached.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # creating releases
+
+env:
+  # koxtoolchain's prebuilt Kobo toolchain (GCC 14, glibc 2.15 sysroot); the version tested.
+  KOXTOOLCHAIN_TAG: '2026.08'
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: |
+          cmake -B build/host -DSOLITAIRE_BACKEND=none -DBUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/host -j"$(nproc)"
+          build/host/solitaire_tests
+      - name: Touch play-tests and screenshots
+        run: |
+          build/host/solitaire_screens play 32 dist/.adds/solitaire/assets
+          build/host/solitaire_screens play 32 dist/.adds/solitaire/assets onetap
+          build/host/solitaire_screens secondtap dist/.adds/solitaire/assets
+          build/host/solitaire_screens fuzz 3000 dist/.adds/solitaire/assets
+          build/host/solitaire_screens shots shots dist/.adds/solitaire/assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/
+
+  kobo:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Toolchain
+        run: |
+          mkdir -p "$HOME"
+          curl -fsSL "https://github.com/koreader/koxtoolchain/releases/download/${KOXTOOLCHAIN_TAG}/kobo.tar.zst" \
+            | tar --zstd -x -C "$HOME"     # -> ~/x-tools/arm-kobo-linux-gnueabihf
+      - name: FBInk
+        run: tools/build-fbink.sh
+      - name: Build and package
+        run: |
+          cmake -B build/kobo -DCMAKE_TOOLCHAIN_FILE=cmake/kobo-toolchain.cmake -DSOLITAIRE_BACKEND=fbink \
+                -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/kobo -j"$(nproc)"
+          "$HOME/x-tools/arm-kobo-linux-gnueabihf/bin/arm-kobo-linux-gnueabihf-strip" build/kobo/solitaire
+          tools/package.sh build/kobo
+          name="solitaire-kobo-${GITHUB_REF_NAME//\//-}.zip"
+          mv dist/solitaire.zip "$name"
+          echo "ZIP=$name" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: solitaire-kobo
+          path: ${{ env.ZIP }}
+      - name: Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.ZIP }}
+          generate_release_notes: true
