@@ -2,6 +2,8 @@
 # Builds the copy-to-device zip: unzip onto the Kobo's USB root, eject, done.
 # Usage: tools/package.sh <build-dir>   (e.g. tools/package.sh build/kobo)
 set -e
+# zip takes extra options from $ZIP and $ZIPOPT; don't let the caller's environment change it.
+unset ZIP ZIPOPT
 
 APP_NAME="solitaire"
 BUILD_DIR="${1:-build/kobo}"

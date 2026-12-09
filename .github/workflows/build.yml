@@ -65,7 +65,8 @@ jobs:
     needs: [version, test]
     runs-on: ubuntu-24.04
     env:
-      ZIP: solitaire-kobo-v${{ needs.version.outputs.version }}.zip
+      # (not ZIP: the zip program reads $ZIP as options)
+      PACKAGE: solitaire-kobo-v${{ needs.version.outputs.version }}.zip
     steps:
       - uses: actions/checkout@v4
         with:
@@ -83,11 +84,11 @@ jobs:
           cmake --build build/kobo -j"$(nproc)"
           "$HOME/x-tools/arm-kobo-linux-gnueabihf/bin/arm-kobo-linux-gnueabihf-strip" build/kobo/solitaire
           tools/package.sh build/kobo
-          mv dist/solitaire.zip "$ZIP"
+          mv dist/solitaire.zip "$PACKAGE"
       - uses: actions/upload-artifact@v4
         with:
           name: solitaire-kobo
-          path: ${{ env.ZIP }}
+          path: ${{ env.PACKAGE }}
 
   release:
     needs: [version, kobo]
