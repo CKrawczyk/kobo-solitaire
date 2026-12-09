@@ -1,9 +1,9 @@
 Solitaire for Kobo authors
 ==========================
 
-"The Solitaire for Kobo authors" in LICENSE refers to the people listed here. Add your name below.
+"The Solitaire for Kobo authors" in LICENSE refers to the people listed here.
 
-- <your name here>
+- Coleman Krawczyk
 
 The app framework (drawing, touch input, saving, settings, packaging) comes from kobo-minesweeper
 by Paweł Świtalski (MIT). See ACKNOWLEDGEMENTS.md for everything else this builds on.
