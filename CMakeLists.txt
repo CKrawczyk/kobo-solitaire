@@ -83,6 +83,7 @@ if(BUILD_TESTS)
     tests/test_power_irq.cpp
     tests/test_region_copy.cpp
     tests/test_tilt_tracker.cpp
+    tests/test_ini_read.cpp
     src/platform/kobo/power_irq.cpp
   )
   target_link_libraries(solitaire_tests PRIVATE solitaire_core solitaire_persist)

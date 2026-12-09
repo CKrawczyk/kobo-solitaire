@@ -5,7 +5,9 @@
 #include <fstream>
 #include <vector>
 
+#include "platform/ini_read.h"
 #include "platform/log.h"
+#include <sstream>
 
 namespace solitaire {
 
@@ -18,7 +20,7 @@ int readInt(const std::string& path) {
 }
 }  // namespace
 
-bool Frontlight::open() {
+bool Frontlight::open(const std::string& confPath) {
     const std::string root = "/sys/class/backlight/";
     DIR* d = opendir(root.c_str());
     if (!d) return false;
@@ -42,8 +44,34 @@ bool Frontlight::open() {
     dir_ = root + pick + "/";
     max_ = readInt(dir_ + "max_brightness");
     if (max_ <= 0) max_ = 100;
-    original_ = readInt(dir_ + "brightness");
-    if (verbose()) std::fprintf(stderr, "frontlight: using %s (%d of %d)\n", pick.c_str(), original_, max_);
+    const int sysfs = readInt(dir_ + "brightness");
+    const int actual = readInt(dir_ + "actual_brightness");
+    // Kobo's reader doesn't always set the light through these files, so what they read back can be
+    // stale (0 after a restart, say). Its own setting is what it shows on its brightness slider, so
+    // that is the level to put back, when it can be read.
+    int kobo = -1;
+    std::string state;
+    {
+        std::ifstream in(confPath, std::ios::binary);
+        if (in) {
+            std::stringstream buf;
+            buf << in.rdbuf();
+            const std::string level = iniValue(buf.str(), "PowerOptions", "FrontLightLevel");
+            state = iniValue(buf.str(), "PowerOptions", "FrontLightState");
+            if (!level.empty() && level.find_first_not_of("0123456789") == std::string::npos &&
+                level.size() <= 3)
+                kobo = std::stoi(level);
+        }
+    }
+    if (kobo > 100) kobo = -1;
+    if (kobo >= 0 && state != "false")
+        original_ = (kobo * max_ + 50) / 100;
+    else
+        original_ = actual >= 0 ? actual : sysfs;
+    if (verbose())
+        std::fprintf(stderr,
+                     "frontlight: using %s, max %d; brightness=%d actual=%d Kobo level=%d state=%s -> %d\n",
+                     pick.c_str(), max_, sysfs, actual, kobo, state.c_str(), original_);
     return true;
 }
 

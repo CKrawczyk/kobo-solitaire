@@ -9,8 +9,11 @@ namespace solitaire {
 // restore(), so Kobo's reader, which keeps its own setting, still agrees with the light.
 class Frontlight {
 public:
-    bool open();               // false: no frontlight found
+    // false: no frontlight found. The level to put back is Kobo's own setting (FrontLightLevel in
+    // [PowerOptions] of its settings file), read only, or the light's current level if that's missing.
+    bool open(const std::string& confPath = "/mnt/onboard/.kobo/Kobo/Kobo eReader.conf");
     int percent() const;       // 0..100, or -1 if none
+    int originalPercent() const { return original_ < 0 ? -1 : (original_ * 100 + max_ / 2) / max_; }
     bool setPercent(int p);    // clamped to 0..100
     void restore();            // back to the level found by open(), if it was changed
     bool available() const { return !dir_.empty(); }

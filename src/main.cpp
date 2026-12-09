@@ -126,7 +126,7 @@ int main(int argc, char** argv) {
     // Frontlight: slide a finger up or down the left edge of the screen, as in Kobo's books.
     solitaire::Frontlight light;
     light.open();
-    double lightLevel = light.percent();
+    double lightLevel = light.originalPercent();  // the files can read back stale; see Frontlight::open
     solitaire::Rect lightBox{};
     auto lightShownUntil = std::chrono::steady_clock::time_point{};
     auto showLight = [&](int p) {
