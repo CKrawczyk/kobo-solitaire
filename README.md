@@ -65,6 +65,10 @@ cmake --build build/kobo
 tools/package.sh build/kobo     # -> dist/solitaire.zip
 ```
 
+**Releases:** the version number is in `VERSION`. Pushing a commit to `main` that changes it
+makes the GitHub workflow tag that commit (`v` + the version) and publish a release with the
+install zip attached.
+
 ## Licence and credits
 
 The source code is MIT licensed ([LICENSE](LICENSE)). The Kobo binary links

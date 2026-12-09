@@ -1,22 +1,45 @@
 # On every push and pull request: unit tests and touch play-tests on Linux, then the Kobo build.
-# Pushing a tag such as v0.14.0 also creates a GitHub release with the install zip attached.
+#
+# Releases: the version is in the VERSION file. When a push to main carries a version that has no
+# tag yet (you bumped VERSION), the workflow tags that commit v<VERSION> and publishes a GitHub
+# release with the install zip attached. Other pushes just build and test.
 name: Build
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write   # creating releases
+  contents: write   # creating tags and releases
 
 env:
   # koxtoolchain's prebuilt Kobo toolchain (GCC 14, glibc 2.15 sysroot); the version tested.
   KOXTOOLCHAIN_TAG: '2026.08'
 
 jobs:
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # all tags
+      - id: v
+        run: |
+          version="$(tr -d ' \r\n' < VERSION)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          release=false
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ] &&
+             ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            release=true
+          fi
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+          echo "Version $version, release: $release"
+
   test:
     runs-on: ubuntu-24.04
     steps:
@@ -39,15 +62,16 @@ jobs:
           path: shots/
 
   kobo:
-    needs: test
+    needs: [version, test]
     runs-on: ubuntu-24.04
+    env:
+      ZIP: solitaire-kobo-v${{ needs.version.outputs.version }}.zip
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
       - name: Toolchain
         run: |
-          mkdir -p "$HOME"
           curl -fsSL "https://github.com/koreader/koxtoolchain/releases/download/${KOXTOOLCHAIN_TAG}/kobo.tar.zst" \
             | tar --zstd -x -C "$HOME"     # -> ~/x-tools/arm-kobo-linux-gnueabihf
       - name: FBInk
@@ -59,16 +83,23 @@ jobs:
           cmake --build build/kobo -j"$(nproc)"
           "$HOME/x-tools/arm-kobo-linux-gnueabihf/bin/arm-kobo-linux-gnueabihf-strip" build/kobo/solitaire
           tools/package.sh build/kobo
-          name="solitaire-kobo-${GITHUB_REF_NAME//\//-}.zip"
-          mv dist/solitaire.zip "$name"
-          echo "ZIP=$name" >> "$GITHUB_ENV"
+          mv dist/solitaire.zip "$ZIP"
       - uses: actions/upload-artifact@v4
         with:
           name: solitaire-kobo
           path: ${{ env.ZIP }}
-      - name: Release (tags only)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+
+  release:
+    needs: [version, kobo]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
         with:
-          files: ${{ env.ZIP }}
+          name: solitaire-kobo
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ needs.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          files: solitaire-kobo-v${{ needs.version.outputs.version }}.zip
           generate_release_notes: true

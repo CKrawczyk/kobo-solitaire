@@ -24,6 +24,21 @@ public:
         return canvas_.init(w, h, assets + "/DejaVuSans.ttf", assets + "/DejaVuSans-Bold.ttf");
     }
     DisplayInfo info() const override { return info_; }
+    // The play-tests check the rules and where taps land, not pixels (the screenshots do that):
+    // with skipPixels, drawing is skipped, which makes them several times faster.
+    bool skipPixels = false;
+    void fillRect(Rect r, Gray shade, Color accent = Color::None) override {
+        if (!skipPixels) CanvasRenderer::fillRect(r, shade, accent);
+    }
+    void fillRoundRect(Rect r, int radius, Gray shade, Color accent = Color::None) override {
+        if (!skipPixels) CanvasRenderer::fillRoundRect(r, radius, shade, accent);
+    }
+    void drawText(Rect r, std::string_view text, const TextStyle& style) override {
+        if (!skipPixels) CanvasRenderer::drawText(r, text, style);
+    }
+    void drawLine(Point a, Point b, int thicknessPx, Gray shade) override {
+        if (!skipPixels) CanvasRenderer::drawLine(a, b, thicknessPx, shade);
+    }
     void flushPartial(Rect r) override { ++partials; last = r; }
     void flushFull() override { ++fulls; last = {0, 0, info_.width, info_.height}; }
     void save(const std::string& path) const {
@@ -433,6 +448,7 @@ int play(int games, const std::string& assets, bool oneTap) {
     int moves = 0, deals = 0, wins = 0;
     for (int gi = 0; gi < games; ++gi) {
         Rig rig(assets, "/tmp/solitaire-play-data");
+        rig.renderer.skipPixels = true;
         auto& app = *rig.app;
         app.settings().oneTapMoves = oneTap;
         app.saveSettings();
@@ -459,7 +475,7 @@ int play(int games, const std::string& assets, bool oneTap) {
                     if (g.canPick(s, k))
                         for (auto d : dst)
                             if (g.canMove(s, k, d)) legal.emplace_back(s, k, d);
-            core::Game expected = g;
+            core::Game expected = g.withoutHistory();
             if (legal.empty() || (g.canDeal() && rng() % 4 == 0)) {
                 if (!g.canDeal()) break;
                 expected.deal();

@@ -762,23 +762,45 @@ Card decodeCard(int v) {
     if (c.rank < 1 || c.rank > 13) throw std::runtime_error("invalid card");
     return c;
 }
-json encodePile(const std::vector<Card>& p) {
-    json a = json::array();
-    for (const auto& c : p) a.push_back(encodeCard(c));
-    return a;
-}
 std::vector<Card> decodePile(const json& a) {
     std::vector<Card> p;
     for (const auto& v : a) p.push_back(decodeCard(v.get<int>()));
     return p;
 }
-json encodeLayout(const Layout& l, int columns, int foundations) {
-    json f = json::array(), t = json::array(), cells = json::array();
-    for (const auto& p : l.cells) cells.push_back(encodePile(p));
-    for (int i = 0; i < foundations; ++i) f.push_back(encodePile(l.foundations[static_cast<size_t>(i)]));
-    for (int i = 0; i < columns; ++i) t.push_back(encodePile(l.tableau[static_cast<size_t>(i)]));
-    return json{{"stock", encodePile(l.stock)}, {"waste", encodePile(l.waste)},
-                {"foundations", f}, {"tableau", t}, {"cells", cells}, {"reserve", encodePile(l.reserve)}, {"passes", l.passes}, {"moves", l.moves}, {"wasteFan", l.wasteFan}};
+// Saving writes the JSON text directly: it happens after every move, with up to 200 undo steps,
+// and building it through the json library's document tree was most of the time a move took.
+// (Loading still uses the library; the format is the same.)
+void writePile(std::string& out, const std::vector<Card>& p) {
+    out += '[';
+    for (size_t i = 0; i < p.size(); ++i) {
+        if (i) out += ',';
+        out += std::to_string(encodeCard(p[i]));
+    }
+    out += ']';
+}
+void writePiles(std::string& out, const std::vector<Card>* piles, int n) {
+    out += '[';
+    for (int i = 0; i < n; ++i) {
+        if (i) out += ',';
+        writePile(out, piles[i]);
+    }
+    out += ']';
+}
+void writeLayout(std::string& out, const Layout& l, int columns, int foundations) {
+    out += "{\"stock\":";
+    writePile(out, l.stock);
+    out += ",\"waste\":";
+    writePile(out, l.waste);
+    out += ",\"foundations\":";
+    writePiles(out, l.foundations.data(), foundations);
+    out += ",\"tableau\":";
+    writePiles(out, l.tableau.data(), columns);
+    out += ",\"cells\":";
+    writePiles(out, l.cells.data(), static_cast<int>(l.cells.size()));
+    out += ",\"reserve\":";
+    writePile(out, l.reserve);
+    out += ",\"passes\":" + std::to_string(l.passes) + ",\"moves\":" + std::to_string(l.moves) +
+           ",\"wasteFan\":" + std::to_string(l.wasteFan) + "}";
 }
 Layout decodeLayout(const json& j, size_t columns, size_t foundations, size_t cards) {
     Layout l;
@@ -812,11 +834,6 @@ Layout decodeLayout(const json& j, size_t columns, size_t foundations, size_t ca
 }  // namespace
 
 std::string Game::toJson() const {
-    json hist = json::array();
-    // Keep the save small: only the most recent part of the undo history is stored.
-    size_t from = history_.size() > 200 ? history_.size() - 200 : 0;
-    for (size_t i = from; i < history_.size(); ++i)
-        hist.push_back(encodeLayout(history_[i], columns(), foundationCount()));
     const char* name = variant_ == Variant::Klondike     ? "Klondike"
                        : variant_ == Variant::Spiderette ? "Spiderette"
                        : variant_ == Variant::Spider     ? "Spider"
@@ -825,15 +842,23 @@ std::string Game::toJson() const {
                        : variant_ == Variant::Pyramid    ? "Pyramid"
                        : variant_ == Variant::TriPeaks   ? "TriPeaks"
                                                          : "DoubleKlondike";
-    return json{{"schemaVersion", 1},
-                {"variant", name},
-                {"seed", seed_},
-                {"suits", suits_},
-                {"drawCount", drawCount_},
-                {"startedDrawThree", startedDrawThree_},
-                {"layout", encodeLayout(layout_, columns(), foundationCount())},
-                {"history", hist}}
-        .dump();
+    std::string out;
+    out.reserve(4096 + std::min<size_t>(history_.size(), 200) * 512);
+    out += "{\"schemaVersion\":1,\"variant\":\"";
+    out += name;
+    out += "\",\"seed\":" + std::to_string(seed_) + ",\"suits\":" + std::to_string(suits_) +
+           ",\"drawCount\":" + std::to_string(drawCount_) +
+           ",\"startedDrawThree\":" + (startedDrawThree_ ? "true" : "false") + ",\"layout\":";
+    writeLayout(out, layout_, columns(), foundationCount());
+    // Keep the save small: only the most recent part of the undo history is stored.
+    out += ",\"history\":[";
+    const size_t from = history_.size() > 200 ? history_.size() - 200 : 0;
+    for (size_t i = from; i < history_.size(); ++i) {
+        if (i > from) out += ',';
+        writeLayout(out, history_[i], columns(), foundationCount());
+    }
+    out += "]}";
+    return out;
 }
 
 Game Game::fromJson(const std::string& text) {

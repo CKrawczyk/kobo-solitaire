@@ -204,6 +204,14 @@ public:
 
     // --- undo ---
     bool canUndo() const { return !history_.empty(); }
+    // A copy without the undo history (cheap: for comparing what a move does, in the test tools).
+    Game withoutHistory() const {
+        Game g;
+        g.variant_ = variant_; g.seed_ = seed_; g.drawCount_ = drawCount_;
+        g.startedDrawThree_ = startedDrawThree_; g.suits_ = suits_; g.autoPlay_ = autoPlay_;
+        g.mixedRuns_ = mixedRuns_; g.layout_ = layout_;
+        return g;
+    }
     bool undo();
 
     // --- persistence ---
