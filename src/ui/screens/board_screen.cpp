@@ -8,6 +8,7 @@
 #include "ui/app.h"
 #include "ui/page.h"
 #include "ui/screens/new_game_screen.h"
+#include "ui/screens/rules_screen.h"
 #include "ui/screens/settings_screen.h"
 
 namespace solitaire::ui {
@@ -38,14 +39,7 @@ std::vector<std::string> BoardScreen::gameTexts() const {
     // The game, its mode and progress, longest first: the first that fits is shown.
     const core::Game& game = app_.game();
     const Variant v = game.variant();
-    std::string name = v == Variant::Klondike         ? "Klondike"
-                       : v == Variant::DoubleKlondike ? "Double Klondike"
-                       : v == Variant::Spiderette     ? "Spiderette"
-                       : v == Variant::Spider         ? "Spider"
-                       : v == Variant::FreeCell       ? "FreeCell"
-                       : v == Variant::Demon          ? "Demon"
-                       : v == Variant::Pyramid        ? "Pyramid"
-                                                      : "TriPeaks";
+    std::string name = RulesScreen::title(v);
     std::string mode;
     if (v == Variant::Spider) mode = plural(game.suits(), "suit", "suits");
     else if (core::isKlondikeFamily(v) || v == Variant::Demon) mode = game.drawCount() == 3 ? "Draw 3" : "Draw 1";
@@ -299,11 +293,14 @@ void BoardScreen::onTap(Tap tap) {
         return;
     }
 
-    // TriPeaks has only one place for a card to go: a tap on a card that fits moves it there.
-    if (game.variant() == Variant::TriPeaks) {
-        if (hit->pile.kind == PileKind::Tableau && hit->index >= 0 &&
-            game.canMove(hit->pile, hit->index, {PileKind::Waste, 0}))
-            doMove(hit->pile, hit->index, {PileKind::Waste, 0});
+    // TriPeaks and Golf have only one place for a card to go: a tap on a card that fits moves it
+    // there (in Golf, a tap anywhere on a column means its bottom card).
+    if (core::playsToWaste(game.variant())) {
+        if (hit->pile.kind != PileKind::Tableau) return;
+        const int index = game.variant() == Variant::Golf ? static_cast<int>(game.pile(hit->pile).size()) - 1
+                                                           : hit->index;
+        if (index >= 0 && game.canMove(hit->pile, index, {PileKind::Waste, 0}))
+            doMove(hit->pile, index, {PileKind::Waste, 0});
         return;
     }
 

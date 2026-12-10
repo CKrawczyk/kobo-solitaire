@@ -4,6 +4,7 @@
 #include <set>
 
 #include "core/game.h"
+#include "core/settings.h"
 
 using namespace solitaire::core;
 
@@ -356,6 +357,12 @@ TEST_CASE("save and load round trip, including undo history and the home rule") 
     CHECK(tpb.variant() == Variant::TriPeaks);
     CHECK(tpb.layout() == tp.layout());
 
+    Game gf = Game::newGolf(8);
+    REQUIRE(gf.deal());
+    Game gfb = Game::fromJson(gf.toJson());
+    CHECK(gfb.variant() == Variant::Golf);
+    CHECK(gfb.layout() == gf.layout());
+
     Game fc = Game::newFreeCell(3);
     REQUIRE(fc.move(col(0), static_cast<int>(fc.pile(col(0)).size()) - 1, cell(2)));
     Game fcb = Game::fromJson(fc.toJson());
@@ -369,9 +376,9 @@ TEST_CASE("save and load round trip, including undo history and the home rule") 
 
 TEST_CASE("random play never loses or duplicates cards, and undo restores exactly") {
     std::mt19937 rng(2024);
-    for (int game = 0; game < 160; ++game) {
+    for (int game = 0; game < 180; ++game) {
         const auto seed = static_cast<uint32_t>(game);
-        const int kind = game % 8, round = game / 8;
+        const int kind = game % 9, round = game / 9;
         Game g = (kind == 1)   ? Game::newSpiderette(seed)
                  : (kind == 2) ? Game::newSpider(seed, 1 + round % 2 * 3)  // 1 or 4 suits
                  : (kind == 3) ? Game::newFreeCell(seed)
@@ -379,6 +386,7 @@ TEST_CASE("random play never loses or duplicates cards, and undo restores exactl
                  : (kind == 5) ? Game::newDemon(seed, round % 2 ? 3 : 1)
                  : (kind == 6) ? Game::newPyramid(seed)
                  : (kind == 7) ? Game::newTriPeaks(seed)
+                 : (kind == 8) ? Game::newGolf(seed)
                                : Game::newKlondike(seed, round % 2 ? 3 : 1);
         const auto startIds = cardIds(g);
         for (int step = 0; step < 300; ++step) {
@@ -858,6 +866,24 @@ TEST_CASE("tripeaks: one rank up or down onto the waste, round the corner, uncov
     CHECK(!h.isWon());
 }
 
+TEST_CASE("tripeaks: King and Ace can be set not to be next to each other") {
+    Layout l;
+    l.tableau[18] = {up(13, Suit::Clubs)};
+    l.waste = {up(1, Suit::Diamonds)};
+    Game g = Game::withLayout(Variant::TriPeaks, l, 1);
+    CHECK(g.canMove(col(18), 0, kWaste));
+    g.setKingAceWrap(false);
+    CHECK(!g.canMove(col(18), 0, kWaste));
+
+    Settings s;
+    s.golfWrap = false;
+    CHECK(s.kingAceWrap(Variant::TriPeaks));
+    CHECK(!s.kingAceWrap(Variant::Golf));
+    s = Settings::fromJson(s.toJson());
+    CHECK(!s.golfWrap);
+    CHECK(s.triPeaksWrap);
+}
+
 TEST_CASE("tripeaks: clearing the peaks wins") {
     Layout l;
     l.tableau[27] = {up(6, Suit::Hearts)};
@@ -865,6 +891,56 @@ TEST_CASE("tripeaks: clearing the peaks wins") {
     Game g = Game::withLayout(Variant::TriPeaks, l, 1);
     REQUIRE(g.move(col(27), 0, kWaste));
     CHECK(g.isWon());
+}
+
+TEST_CASE("golf deal: seven columns of five face up, one card on the waste, 16 in the stock") {
+    Game g = Game::newGolf(4);
+    CHECK(totalCards(g) == 52);
+    CHECK(allDistinct(g));
+    CHECK(g.columns() == 7);
+    CHECK(g.foundationCount() == 0);
+    CHECK(g.layout().waste.size() == 1u);
+    CHECK(g.layout().stock.size() == 16u);
+    for (int c = 0; c < 7; ++c) {
+        REQUIRE(g.pile(col(c)).size() == 5u);
+        for (const auto& card : g.pile(col(c))) CHECK(card.faceUp);
+        CHECK(!g.canPick(col(c), 3));  // only the bottom card
+        CHECK(g.canPick(col(c), 4));
+    }
+    CHECK(!g.canPick(kWaste, 0));
+}
+
+TEST_CASE("golf: one rank up or down onto the waste; King and Ace next to each other unless turned off") {
+    Layout l;
+    l.tableau[0] = {up(5, Suit::Hearts), up(13, Suit::Clubs)};
+    l.tableau[1] = {up(2, Suit::Spades)};
+    l.waste = {up(1, Suit::Diamonds)};
+    l.stock = {down(4, Suit::Clubs)};
+    Game g = Game::withLayout(Variant::Golf, l, 1);
+    CHECK(g.kingAceWrap());                     // on at first
+    CHECK(g.canMove(col(0), 1, kWaste));     // King on an Ace: round the corner
+    CHECK(!g.canMove(col(0), 0, kWaste));    // not the bottom card
+    g.setKingAceWrap(false);
+    CHECK(!g.canMove(col(0), 1, kWaste));    // traditional rule: no
+    REQUIRE(g.move(col(1), 0, kWaste));       // 2 on the Ace
+    CHECK(!g.canMove(col(0), 1, kWaste));    // King on a 2: no
+    REQUIRE(g.deal());                        // 4 of Clubs
+    CHECK(!g.canDeal());                      // one pass only
+    CHECK(!g.canMove(col(0), 1, kWaste));    // King on a 4: no
+    REQUIRE(g.undo());
+    REQUIRE(g.undo());
+    CHECK(g.layout() == l);                   // back to the start
+    CHECK(g.withoutHistory().kingAceWrap() == false);
+
+    Layout w;
+    w.tableau[0] = {up(13, Suit::Clubs)};
+    w.waste = {up(12, Suit::Hearts)};
+    Game h = Game::withLayout(Variant::Golf, w, 1);
+    h.setKingAceWrap(false);
+    CHECK(h.bestDestination(col(0), 0).has_value());
+    REQUIRE(h.move(col(0), 0, kWaste));      // King on a Queen
+    CHECK(h.isWon());
+    CHECK(!g.isWon());
 }
 
 TEST_CASE("freecell: with auto-play off, cards only go up when moved there") {

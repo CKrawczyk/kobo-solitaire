@@ -30,6 +30,12 @@ void SettingsScreen::layout() {
     if (core::isSpiderFamily(game_))
         add("Runs that move together", {"Any suits", "One suit only"}, s.spiderMixedRuns ? 0 : 1,
             [](core::Settings& c, int i) { c.spiderMixedRuns = i == 0; });
+    if (game_ == Variant::Golf)
+        add("King and Ace", {"Next to each other", "Not next to each other"}, s.golfWrap ? 0 : 1,
+            [](core::Settings& c, int i) { c.golfWrap = i == 0; });
+    if (game_ == Variant::TriPeaks)
+        add("King and Ace", {"Next to each other", "Not next to each other"}, s.triPeaksWrap ? 0 : 1,
+            [](core::Settings& c, int i) { c.triPeaksWrap = i == 0; });
     if (game_ == Variant::FreeCell)
         add("Cards to the foundations", {"When I move them", "Automatically"}, s.freeCellAutoPlay ? 1 : 0,
             [](core::Settings& c, int i) { c.freeCellAutoPlay = i == 1; });
@@ -44,8 +50,10 @@ void SettingsScreen::layout() {
         [](core::Settings& c, int i) {
             c.colorMode = i == 0 ? core::ColorMode::Color : core::ColorMode::BlackAndWhite;
         });
-    add("Tapping a card", {"Select, then place", "Move straight away"}, s.oneTapMoves ? 1 : 0,
-        [](core::Settings& c, int i) { c.oneTapMoves = i == 1; });
+    // (TriPeaks and Golf: a tap always plays the card, so there's nothing to choose.)
+    if (!core::playsToWaste(game_))
+        add("Tapping a card", {"Select, then place", "Move straight away"}, s.oneTapMoves ? 1 : 0,
+            [](core::Settings& c, int i) { c.oneTapMoves = i == 1; });
     const auto every = s.screenRefreshInterval;
     add("Full screen refresh every", {"5", "10", "25", "Never"},
         every == ScreenRefreshInterval::Every5    ? 0

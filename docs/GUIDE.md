@@ -36,11 +36,20 @@ pyramid wins.
 
 **TriPeaks.** 28 cards in three overlapping peaks; only the bottom row of ten starts face up, and a
 card turns over once nothing overlaps it. Tap any uncovered card that's one higher or lower than
-the waste card (any suit; King and Ace are next to each other) to move it there. When nothing fits,
+the waste card (any suit) to move it there. King and Ace count as next to each other at first;
+choose **Not next to each other** for King and Ace in Settings to stop at them. When nothing fits,
 tap the stock to turn its next card onto the waste; the stock is gone through once. The number on
 the stock shows how many cards are left in it. Clearing the peaks wins. TriPeaks is played in **landscape**: the
 screen turns sideways while a TriPeaks game is open (either way round, following the reader), and
 back to portrait for the other games.
+
+**Golf.** 35 cards face up in seven columns of five; only the bottom card of each column can be
+played. Tap a column to move its bottom card onto the waste if it's one higher or lower than the
+waste card (any suit). King and Ace count as next to each other at first, as in TriPeaks; choose
+**Not next to each other** for King and Ace in Settings for the traditional rule (only a Queen goes
+on a King, and only a 2 on an Ace). When nothing fits, tap the stock (bottom left) to turn its next
+card onto the waste; the stock's 16 cards are gone through once, and its number shows how many are
+left. Clearing the columns wins.
 
 **Spiderette** (one-deck Spider, all four suits). Laid out like Kobo's own version, so you can tell
 the games apart at a glance: the columns start at the top, the four foundation slots are along the
@@ -79,7 +88,7 @@ high to low, **Finish** plays the rest out.
   (marked ↻).
 - **Undo** steps back one move at a time (up to 500 moves).
 - **New** opens a page listing the games (Klondike, Double Klondike, Spiderette, Spider, FreeCell,
-  Demon, Pyramid, TriPeaks), each with a line about it; tap one to start it. It warns you if the
+  Demon, Pyramid, TriPeaks, Golf), each with a line about it; tap one to start it. It warns you if the
   current game would be lost; **Cancel** goes back to it.
 - **Exit** closes the game. It is saved after every move and reopens where you left off; with no
   saved game (the first time, or after a win), it opens a new Klondike game.
@@ -110,8 +119,9 @@ level when it exits, so Kobo's own brightness setting still matches the light.
 **Settings** (in the bottom bar) shows the settings for the game you're playing: the draw mode for new
 Klondike, Double Klondike and Demon games; the number of suits for new Spider games; whether
 Spider and Spiderette runs can mix suits; whether FreeCell sends cards to the foundations by
-itself; and, for every game, red suits in colour or as outlines (black and white), tap mode
-(*Select, then place*, or *Move straight away*: one tap sends a card to its best place), and how
+itself; whether King and Ace are next to each other in TriPeaks and in Golf (each its own setting); and, for every game, red suits in colour or as outlines (black and white), tap mode
+(*Select, then place*, or *Move straight away*: one tap sends a card to its best place; not in
+TriPeaks or Golf, where a tap always plays the card), and how
 often the screen does a full clearing refresh. **Rules of …** at the bottom explains the rules of
 the game you're playing.
 
@@ -173,7 +183,7 @@ orientation used, every tap and the tilt sensor's readings.
 
 | Path | What |
 |---|---|
-| `src/core/game.*` | The rules engine: all eight games, undo, saving |
+| `src/core/game.*` | The rules engine: all nine games, undo, saving |
 | `src/core/settings.*` | Player settings |
 | `src/ui/board_view.*` | Board layout, card drawing, hit testing |
 | `src/ui/screens/` | Game, New game, Settings and Rules screens |

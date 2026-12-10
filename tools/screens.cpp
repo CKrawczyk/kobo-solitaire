@@ -307,11 +307,32 @@ int shots(const std::string& out, const std::string& assets) {
     }
     rig.shot(out, "24-tripeaks-play");
 
+    // Golf: a new deal, and after playing what the taps allow.
+    app.game() = core::Game::newGolf(12);
+    app.showBoard();
+    rig.settle();
+    rig.shot(out, "25-golf-dealt");
+    for (int round = 0; round < 6; ++round) {
+        for (bool moved = true; moved;) {
+            moved = false;
+            for (int c = 0; c < 7 && !moved; ++c) {
+                const core::Game& g = app.game();
+                const auto& col = g.pile({core::PileKind::Tableau, c});
+                if (col.empty() || !g.canMove({core::PileKind::Tableau, c}, static_cast<int>(col.size()) - 1, {core::PileKind::Waste, 0}))
+                    continue;
+                rig.tap(centre(rig.view.pileArea(g, {core::PileKind::Tableau, c})));
+                moved = true;
+            }
+        }
+        rig.tap(centre(rig.view.stockRect(app.game())));
+    }
+    rig.shot(out, "26-golf-play");
+
     // Rules pages, one per game (they must fit the screen).
     {
         const core::Variant all[] = {core::Variant::Klondike, core::Variant::DoubleKlondike, core::Variant::Spiderette,
                                      core::Variant::Spider, core::Variant::FreeCell, core::Variant::Demon,
-                                     core::Variant::Pyramid, core::Variant::TriPeaks};
+                                     core::Variant::Pyramid, core::Variant::TriPeaks, core::Variant::Golf};
         int n = 0;
         for (core::Variant v : all) {
             app.push(std::make_unique<ui::RulesScreen>(app, v));
@@ -425,6 +446,10 @@ int shots(const std::string& out, const std::string& assets) {
     app.push(std::make_unique<ui::SettingsScreen>(app, core::Variant::FreeCell));
     rig.settle();
     rig.shot(out, "12c-settings-freecell");
+    app.pop();
+    app.push(std::make_unique<ui::SettingsScreen>(app, core::Variant::Golf));
+    rig.settle();
+    rig.shot(out, "12d-settings-golf");
     return 0;
 }
 
@@ -470,8 +495,8 @@ int play(int games, const std::string& assets, bool oneTap) {
         app.saveSettings();
         static const core::Variant kinds[] = {core::Variant::Klondike, core::Variant::Spiderette, core::Variant::Spider,
                                               core::Variant::FreeCell, core::Variant::DoubleKlondike, core::Variant::Demon,
-                                              core::Variant::Pyramid, core::Variant::TriPeaks};
-        app.startNewGame(kinds[gi % 8]);
+                                              core::Variant::Pyramid, core::Variant::TriPeaks, core::Variant::Golf};
+        app.startNewGame(kinds[gi % 9]);
         app.showBoard();
         rig.settle();
         const auto& geo = rig.view.geometry();

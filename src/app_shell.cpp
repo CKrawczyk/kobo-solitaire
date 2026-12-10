@@ -24,6 +24,7 @@ AppShell::AppShell(Renderer& r, ui::Theme theme, persist::Paths paths, DisplayIn
             game_ = core::Game::fromJson(*text);
             game_.setAutoPlay(settings_.freeCellAutoPlay);
             game_.setMixedRuns(settings_.spiderMixedRuns);
+    game_.setKingAceWrap(settings_.kingAceWrap(game_.variant()));
             haveGame_ = true;
         } catch (const std::exception& e) {
             std::fprintf(stderr, "game.json rejected: %s\n", e.what());
@@ -36,6 +37,7 @@ void AppShell::applySettings() {
     ui::applyColorMode(theme_, hardware_, settings_.colorMode);
     game_.setAutoPlay(settings_.freeCellAutoPlay);
     game_.setMixedRuns(settings_.spiderMixedRuns);
+    game_.setKingAceWrap(settings_.kingAceWrap(game_.variant()));
     ui::applyScreenRefreshInterval(renderer_, settings_.screenRefreshInterval);
 }
 
@@ -55,6 +57,7 @@ void AppShell::startNewGame(core::Variant v) {
         case core::Variant::FreeCell: game_ = core::Game::newFreeCell(seed); break;
         case core::Variant::Pyramid: game_ = core::Game::newPyramid(seed); break;
         case core::Variant::TriPeaks: game_ = core::Game::newTriPeaks(seed); break;
+        case core::Variant::Golf: game_ = core::Game::newGolf(seed); break;
         case core::Variant::Demon: game_ = core::Game::newDemon(seed, settings_.klondikeDraw); break;
         case core::Variant::DoubleKlondike:
             game_ = core::Game::newDoubleKlondike(seed, settings_.klondikeDraw);
@@ -62,6 +65,7 @@ void AppShell::startNewGame(core::Variant v) {
     }
     game_.setAutoPlay(settings_.freeCellAutoPlay);
     game_.setMixedRuns(settings_.spiderMixedRuns);
+    game_.setKingAceWrap(settings_.kingAceWrap(game_.variant()));
     haveGame_ = true;
     saveGame();
 }

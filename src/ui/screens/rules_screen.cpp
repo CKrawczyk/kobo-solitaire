@@ -18,6 +18,7 @@ std::string RulesScreen::title(Variant v) {
         case Variant::Demon: return "Demon";
         case Variant::Pyramid: return "Pyramid";
         case Variant::TriPeaks: return "TriPeaks";
+        case Variant::Golf: return "Golf";
     }
     return "";
 }
@@ -97,13 +98,26 @@ std::vector<std::string> RulesScreen::paragraphs(Variant v) {
         case Variant::TriPeaks:
             return {"Goal: clear all three peaks.",
                     "Move a card onto the waste (under the peaks, right) if it's one higher or one lower "
-                    "than the waste card, whatever the suit; King and Ace count as next to each other, "
-                    "so you can go round the corner. Just tap the card.",
+                    "than the waste card, whatever the suit. Just tap the card.",
+                    "King and Ace count as next to each other at first, so you can go round the corner. "
+                    "Choose Not next to each other in Settings to stop at King and Ace.",
                     "Only cards with nothing overlapping them can be played; a face-down card turns "
                     "over once it's uncovered.",
                     "When nothing fits, tap the stock (left) to turn its next card onto the waste; its "
                     "number shows how many cards are left. The stock is gone through only once, so long "
                     "runs from the peaks are the way to win.",
+                    "Undo takes back one move at a time."};
+        case Variant::Golf:
+            return {"Goal: clear all seven columns.",
+                    "Only the bottom card of each column can be played. It goes onto the waste (bottom, "
+                    "right) if it's one higher or one lower than the waste card, whatever the suit. Just "
+                    "tap the column.",
+                    "King and Ace count as next to each other at first, so a King can go on an Ace and "
+                    "an Ace on a King. Choose Not next to each other in Settings for the traditional "
+                    "rule: only a Queen goes on a King, and only a 2 on an Ace.",
+                    "When nothing fits, tap the stock (bottom, left) to turn its next card onto the "
+                    "waste; its number shows how many cards are left. The stock is gone through only "
+                    "once.",
                     "Undo takes back one move at a time."};
     }
     return {};

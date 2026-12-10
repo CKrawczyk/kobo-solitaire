@@ -1,7 +1,7 @@
 # Solitaire for Kobo
 
-Eight solitaire games for Kobo e-readers, made for e-ink: Klondike, Double Klondike, Spiderette,
-Spider, FreeCell, Demon (Canfield), Pyramid and TriPeaks. It runs as a separate app launched from
+Nine solitaire games for Kobo e-readers, made for e-ink: Klondike, Double Klondike, Spiderette,
+Spider, FreeCell, Demon (Canfield), Pyramid, TriPeaks and Golf. It runs as a separate app launched from
 [NickelMenu](https://pgaskin.net/NickelMenu/), so it doesn't depend on Kobo's built-in games
 (which firmware 6.x removes).
 
@@ -17,7 +17,7 @@ should work, but they haven't been tried.
 
 ## Features
 
-- Eight games, with the usual variations as settings: Draw 1 or Draw 3, Spider with 1, 2 or 4
+- Nine games, with the usual variations as settings: Draw 1 or Draw 3, Spider with 1, 2 or 4
   suits, and more. Each game has a rules page under Settings.
 - Tap a card, then where it should go; tap a card twice to send it to its foundation. Unlimited
   undo, and the game is saved after every move.

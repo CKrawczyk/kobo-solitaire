@@ -13,7 +13,7 @@ using core::Variant;
 const std::vector<Variant>& NewGameScreen::games() {
     static const std::vector<Variant> list = {Variant::Klondike, Variant::DoubleKlondike, Variant::Spiderette,
                                               Variant::Spider,   Variant::FreeCell,       Variant::Demon,
-                                              Variant::Pyramid,  Variant::TriPeaks};
+                                              Variant::Pyramid,  Variant::TriPeaks,       Variant::Golf};
     return list;
 }
 
@@ -39,6 +39,7 @@ void NewGameScreen::layout() {
         {"♥", true, draw + dot + "a 13-card reserve"},
         {"♣", false, "Remove pairs that add up to 13"},
         {"♦", true, "One higher or lower" + dot + "played sideways"},
+        {"\u2660", false, "One higher or lower" + dot + "seven columns of five"},
     };
     const int n = static_cast<int>(games().size());
     rows_.assign(n, ListRow{});

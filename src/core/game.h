@@ -39,9 +39,14 @@
 //   TriPeaks   - 28 cards in three overlapping peaks (rows of 3, 6, 9 and 10 places); only the
 //                bottom row starts face up, and a card turns over once nothing overlaps it. One card
 //                starts the waste; any free card one rank above or below the waste card goes onto it
-//                (King and Ace count as next to each other). The other 23 cards are the stock, turned
-//                onto the waste one at a time, with no second pass. Clearing the peaks wins. As in
+//                (King and Ace count as next to each other unless setKingAceWrap(false)). The other
+//                23 cards are the stock, turned onto the waste one at a time, with no second pass. Clearing the peaks wins. As in
 //                Pyramid, tableau "piles" 0..27 are the places, row by row from the top.
+//   Golf       - 35 cards face up in 7 columns of 5; only the bottom card of each column is free.
+//                One card starts the waste; a free card one rank above or below the waste card
+//                goes onto it (King and Ace next to each other unless setKingAceWrap(false)). The other 16 cards are
+//                the stock, turned onto the waste one at a time, with no second pass. Clearing the
+//                columns wins.
 //   FreeCell   - all 52 cards face up in 8 columns (7 cards in the first four, 6 in the rest), 4
 //                free cells holding one card each, 4 foundations built up by suit from Ace. Build
 //                down in alternating colours; any card may go into an empty column. A run moves
@@ -69,9 +74,11 @@ struct Card {
     }
 };
 
-enum class Variant { Klondike, Spiderette, Spider, FreeCell, DoubleKlondike, Demon, Pyramid, TriPeaks };
+enum class Variant { Klondike, Spiderette, Spider, FreeCell, DoubleKlondike, Demon, Pyramid, TriPeaks, Golf };
 // Games laid out as 28 single-card places that overlap (Pyramid, TriPeaks).
 inline bool usesPlaces(Variant v) { return v == Variant::Pyramid || v == Variant::TriPeaks; }
+// Games where cards are played from the layout onto the waste, one rank either side (TriPeaks, Golf).
+inline bool playsToWaste(Variant v) { return v == Variant::TriPeaks || v == Variant::Golf; }
 // Spiderette and Spider share their rules.
 inline bool isSpiderFamily(Variant v) { return v == Variant::Spiderette || v == Variant::Spider; }
 // Klondike and Double Klondike share theirs.
@@ -125,6 +132,7 @@ public:
     static Game newDemon(uint32_t seed, int drawCount);           // drawCount 1 or 3
     static Game newPyramid(uint32_t seed);
     static Game newTriPeaks(uint32_t seed);
+    static Game newGolf(uint32_t seed);
     // A game in a given position (tests and tools). Card count is not checked here.
     static Game withLayout(Variant v, Layout l, int drawCount = 3);
 
@@ -146,7 +154,7 @@ public:
     }
     int foundationCount() const {
         if (variant_ == Variant::Pyramid) return 1;
-        if (variant_ == Variant::TriPeaks) return 0;  // cards go to the waste
+        if (playsToWaste(variant_)) return 0;  // cards go to the waste
         return (variant_ == Variant::Spider || variant_ == Variant::DoubleKlondike) ? 8 : 4;
     }
     int cardCount() const { return foundationCount() == 8 ? 104 : 52; }
@@ -162,6 +170,10 @@ public:
     // Spiderette / Spider: any descending run moves as a unit (true, the default), or only runs
     // all in one suit (false, the traditional rule). The app sets it from the player's setting.
     void setMixedRuns(bool on) { mixedRuns_ = on; }
+    // TriPeaks, Golf: whether King and Ace count as next to each other (a King on an Ace, an Ace
+    // on a King).
+    void setKingAceWrap(bool on) { kingAceWrap_ = on; }
+    bool kingAceWrap() const { return kingAceWrap_; }
     bool mixedRuns() const { return mixedRuns_; }
     bool autoPlay() const { return autoPlay_; }
     // Where place `i` sits: its row (0 = top) and its x position in half card-widths.
@@ -209,7 +221,7 @@ public:
         Game g;
         g.variant_ = variant_; g.seed_ = seed_; g.drawCount_ = drawCount_;
         g.startedDrawThree_ = startedDrawThree_; g.suits_ = suits_; g.autoPlay_ = autoPlay_;
-        g.mixedRuns_ = mixedRuns_; g.layout_ = layout_;
+        g.mixedRuns_ = mixedRuns_; g.kingAceWrap_ = kingAceWrap_; g.layout_ = layout_;
         return g;
     }
     bool undo();
@@ -241,6 +253,7 @@ private:
     int suits_ = 4;
     bool autoPlay_ = true;
     bool mixedRuns_ = true;
+    bool kingAceWrap_ = true;
     Layout layout_;
     std::vector<Layout> history_;
 };

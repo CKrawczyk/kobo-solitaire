@@ -59,6 +59,7 @@ BoardGeometry computeGeometry(const DisplayInfo& d, const Theme& t, int columns)
 Rect BoardView::stockRect(const Game& game) const {
     if (game.variant() == core::Variant::Pyramid) return {g_.colX(0), g_.bottomRowY, g_.cardW, g_.cardH};
     if (game.variant() == core::Variant::TriPeaks) return {g_.colX(3), trackY(game), g_.cardW, g_.cardH};
+    if (game.variant() == core::Variant::Golf) return {g_.colX(2), trackY(game), g_.cardW, g_.cardH};
     if (core::isSpiderFamily(game.variant()))
         return {g_.colX(game.columns() - 1), g_.bottomRowY, g_.cardW, g_.cardH};
     return {g_.colX(0), g_.topY, g_.cardW, g_.cardH};
@@ -69,7 +70,7 @@ bool BoardView::foundationsAtBottom(const Game& game) const {
 }
 
 int BoardView::wasteY(const Game& game) const {
-    return core::usesPlaces(game.variant()) ? trackY(game) : g_.topY;
+    return core::usesPlaces(game.variant()) || game.variant() == core::Variant::Golf ? trackY(game) : g_.topY;
 }
 
 int BoardView::placeStep(const Game& game) const {
@@ -79,7 +80,7 @@ int BoardView::placeStep(const Game& game) const {
 }
 
 int BoardView::trackY(const Game& game) const {
-    // TriPeaks: stock and waste just under the peaks. Pyramid: along the bottom of the screen.
+    // TriPeaks: stock and waste just under the peaks. Pyramid, Golf: along the bottom of the screen.
     if (game.variant() == core::Variant::TriPeaks)
         return g_.topY + 3 * placeStep(game) + g_.cardH + g_.cardH / 3;
     return g_.bottomRowY;
@@ -93,6 +94,7 @@ Rect BoardView::placeRect(const Game& game, int i) const {
 }
 
 int BoardView::wasteX(const Game& game) const {
+    if (game.variant() == core::Variant::Golf) return g_.colX(4);
     return game.variant() == core::Variant::TriPeaks ? g_.colX(5) : g_.colX(1);
 }
 
@@ -104,11 +106,12 @@ Rect BoardView::foundationRect(const Game& game, int f) const {
 }
 
 int BoardView::tableauTop(const Game& game) const {
-    return core::isSpiderFamily(game.variant()) ? g_.topY : g_.tableauY;
+    return core::isSpiderFamily(game.variant()) || game.variant() == core::Variant::Golf ? g_.topY : g_.tableauY;
 }
 
 int BoardView::tableauBottom(const Game& game) const {
-    return foundationsAtBottom(game) ? g_.bottomRowY - (g_.tableauY - g_.topY - g_.cardH) : g_.bottom;
+    const bool bottomRow = foundationsAtBottom(game) || game.variant() == core::Variant::Golf;
+    return bottomRow ? g_.bottomRowY - (g_.tableauY - g_.topY - g_.cardH) : g_.bottom;
 }
 
 int BoardView::tableauY(const Game& game, int col, int index) const {
@@ -202,6 +205,13 @@ std::optional<BoardHit> BoardView::hit(const Game& game, Point p) const {
     };
 
     const int rowGap = g_.tableauY - g_.topY - g_.cardH;
+    if (game.variant() == core::Variant::Golf && p.y >= trackY(game) - rowGap / 2) {  // stock, waste
+        if (stockRect(game).contains(p)) return BoardHit{{PileKind::Stock, 0}, topIndex({PileKind::Stock, 0})};
+        Rect waste = pileArea(game, {PileKind::Waste, 0});
+        waste.w = g_.cardW;
+        if (waste.contains(p)) return BoardHit{{PileKind::Waste, 0}, topIndex({PileKind::Waste, 0})};
+        return std::nullopt;
+    }
     if (core::usesPlaces(game.variant())) {
         if (p.y >= trackY(game) - rowGap / 2) {  // stock, waste, (Pyramid) cards out
             const bool pyr = game.variant() == core::Variant::Pyramid;
@@ -415,7 +425,7 @@ void BoardView::draw(Renderer& r, const Theme& t, const Game& game,
     const bool klondike = core::isKlondikeFamily(game.variant());
     const bool pyramid = game.variant() == core::Variant::Pyramid;
     const bool places = core::usesPlaces(game.variant());
-    const bool waste = core::usesWaste(game.variant()) || places;
+    const bool waste = core::usesWaste(game.variant()) || places || core::playsToWaste(game.variant());
 
     // Stock (none in FreeCell).
     if (game.variant() != core::Variant::FreeCell) {
@@ -424,8 +434,8 @@ void BoardView::draw(Renderer& r, const Theme& t, const Game& game,
         const auto& stock = game.pile(s);
         if (!stock.empty()) {
             drawBack(r, t, b);
-            const bool tri = game.variant() == core::Variant::TriPeaks;
-            if (!waste || tri) {  // Spiderette / Spider: deals left; TriPeaks: cards left
+            const bool tri = core::playsToWaste(game.variant());
+            if (!waste || tri) {  // Spiderette / Spider: deals left; TriPeaks, Golf: cards left
                 TextStyle st;
                 st.bold = true;
                 st.sizePx = b.w * 34 / 100;

@@ -70,6 +70,7 @@ std::string describeGame(const Game& g) {
         case Variant::FreeCell: return "FreeCell";
         case Variant::Pyramid: return "Pyramid";
         case Variant::TriPeaks: return "TriPeaks";
+        case Variant::Golf: return "Golf";
         case Variant::Demon: return g.homeRuleUsed() ? "Demon, Draw 3 then Draw 1"
                                     : g.drawCount() == 3 ? "Demon, Draw 3" : "Demon, Draw 1";
         case Variant::Klondike:
@@ -191,6 +192,24 @@ Game Game::newTriPeaks(uint32_t seed) {
     g.layout_.waste.push_back(deck[28]);
     g.layout_.waste.back().faceUp = true;
     g.layout_.stock.assign(deck.begin() + 29, deck.end());
+    for (auto& c : g.layout_.stock) c.faceUp = false;
+    return g;
+}
+
+Game Game::newGolf(uint32_t seed) {
+    Game g;
+    g.variant_ = Variant::Golf;
+    g.seed_ = seed;
+    g.drawCount_ = 1;
+    g.startedDrawThree_ = false;
+    std::vector<Card> deck = shuffledDeck(seed);
+    for (size_t i = 0; i < 35; ++i) {  // row by row, so each column gets every seventh card
+        deck[i].faceUp = true;
+        g.layout_.tableau[i % 7].push_back(deck[i]);
+    }
+    g.layout_.waste.push_back(deck[35]);
+    g.layout_.waste.back().faceUp = true;
+    g.layout_.stock.assign(deck.begin() + 36, deck.end());
     for (auto& c : g.layout_.stock) c.faceUp = false;
     return g;
 }
@@ -434,7 +453,7 @@ bool Game::canDeal() const {
     if (variant_ == Variant::FreeCell) return false;
     if (variant_ == Variant::Pyramid)
         return !layout_.stock.empty() || (!layout_.waste.empty() && layout_.passes < kPyramidPasses);
-    if (variant_ == Variant::TriPeaks) return !layout_.stock.empty();
+    if (playsToWaste(variant_)) return !layout_.stock.empty();
     if (usesWaste(variant_)) return !layout_.stock.empty() || !layout_.waste.empty();
     return !layout_.stock.empty() && !dealBlockedByEmptyColumn();
 }
@@ -442,7 +461,7 @@ bool Game::canDeal() const {
 bool Game::deal() {
     if (!canDeal()) return false;
     pushHistory();
-    if (variant_ == Variant::TriPeaks) {
+    if (playsToWaste(variant_)) {
         Card c = layout_.stock.back();
         layout_.stock.pop_back();
         c.faceUp = true;
@@ -520,11 +539,12 @@ bool Game::canPick(PileRef from, int index) const {
     if (index < 0 || index >= static_cast<int>(cards.size())) return false;
     switch (from.kind) {
         case PileKind::Stock: return false;
-        case PileKind::Waste:  // (TriPeaks: the waste is where cards go, not where they come from)
-            return variant_ != Variant::TriPeaks && index == static_cast<int>(cards.size()) - 1;
+        case PileKind::Waste:  // (TriPeaks, Golf: the waste is where cards go, not where they come from)
+            return !playsToWaste(variant_) && index == static_cast<int>(cards.size()) - 1;
         case PileKind::Foundation:  // Klondike lets the top foundation card come back down
             return isKlondikeFamily(variant_) && index == static_cast<int>(cards.size()) - 1;
         case PileKind::Tableau:
+            if (variant_ == Variant::Golf) return index == static_cast<int>(cards.size()) - 1;
             if (usesPlaces(variant_)) {
                 if (index != 0 || !cards[0].faceUp) return false;
                 if (placeFree(from.index)) return true;
@@ -554,10 +574,11 @@ bool Game::canMove(PileRef from, int index, PileRef to) const {
     const auto& src = pile(from);
     const Card& moving = src[static_cast<size_t>(index)];
     const int count = static_cast<int>(src.size()) - index;
-    if (variant_ == Variant::TriPeaks) {  // one rank either side of the waste card, round the corner
+    if (playsToWaste(variant_)) {  // one rank either side of the waste card
         if (to.kind != PileKind::Waste || layout_.waste.empty()) return false;
         const int a = moving.rank, b = layout_.waste.back().rank;
-        return a == b + 1 || b == a + 1 || (a == 13 && b == 1) || (a == 1 && b == 13);
+        if (a == b + 1 || b == a + 1) return true;
+        return kingAceWrap_ && ((a == 13 && b == 1) || (a == 1 && b == 13));
     }
     if (variant_ == Variant::Pyramid) {
         // A King goes out alone; anything else pairs with a card adding up to 13. Both must be free,
@@ -592,12 +613,13 @@ bool Game::canMove(PileRef from, int index, PileRef to) const {
 bool Game::move(PileRef from, int index, PileRef to) {
     if (!canMove(from, index, to)) return false;
     pushHistory();
-    if (variant_ == Variant::TriPeaks) {
+    if (playsToWaste(variant_)) {
         auto& src = pileMut(from);
         layout_.waste.push_back(src.back());
         src.pop_back();
-        for (int i = 0; i < 28; ++i)  // turn over what's now uncovered
-            if (placeFree(i)) layout_.tableau[static_cast<size_t>(i)].back().faceUp = true;
+        if (variant_ == Variant::TriPeaks)
+            for (int i = 0; i < 28; ++i)  // turn over what's now uncovered
+                if (placeFree(i)) layout_.tableau[static_cast<size_t>(i)].back().faceUp = true;
         ++layout_.moves;
         return true;
     }
@@ -630,7 +652,7 @@ bool Game::move(PileRef from, int index, PileRef to) {
 
 std::optional<PileRef> Game::bestDestination(PileRef from, int index) const {
     if (!canPick(from, index)) return std::nullopt;
-    if (variant_ == Variant::TriPeaks)
+    if (playsToWaste(variant_))
         return canMove(from, index, {PileKind::Waste, 0}) ? std::optional<PileRef>(PileRef{PileKind::Waste, 0})
                                                            : std::nullopt;
     if (variant_ == Variant::Pyramid) {
@@ -679,6 +701,11 @@ std::optional<PileRef> Game::bestDestination(PileRef from, int index) const {
 // End of game
 
 bool Game::isWon() const {
+    if (variant_ == Variant::Golf) {
+        for (int c = 0; c < 7; ++c)
+            if (!layout_.tableau[static_cast<size_t>(c)].empty()) return false;
+        return true;
+    }
     if (usesPlaces(variant_)) {
         for (int i = 0; i < 28; ++i)
             if (!layout_.tableau[static_cast<size_t>(i)].empty()) return false;
@@ -841,6 +868,7 @@ std::string Game::toJson() const {
                        : variant_ == Variant::Demon      ? "Demon"
                        : variant_ == Variant::Pyramid    ? "Pyramid"
                        : variant_ == Variant::TriPeaks   ? "TriPeaks"
+                       : variant_ == Variant::Golf       ? "Golf"
                                                          : "DoubleKlondike";
     std::string out;
     out.reserve(4096 + std::min<size_t>(history_.size(), 200) * 512);
@@ -874,6 +902,7 @@ Game Game::fromJson(const std::string& text) {
     else if (v == "Demon") g.variant_ = Variant::Demon;
     else if (v == "Pyramid") g.variant_ = Variant::Pyramid;
     else if (v == "TriPeaks") g.variant_ = Variant::TriPeaks;
+    else if (v == "Golf") g.variant_ = Variant::Golf;
     else throw std::runtime_error("invalid save: variant");
     g.seed_ = j.at("seed").get<uint32_t>();
     g.drawCount_ = j.at("drawCount").get<int>() == 1 ? 1 : 3;
