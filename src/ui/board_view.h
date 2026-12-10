@@ -49,6 +49,7 @@ public:
     // two games are easy to tell apart at a glance.
     Rect stockRect(const core::Game& game) const;
     Rect foundationRect(const core::Game& game, int f) const;
+    int firstFoundationCol(const core::Game& game) const;  // top-row column of foundation 0
     // Demon (like Kobo's): stock and waste top left, foundations top right, the four columns under
     // the foundations and the demon pile fanned down under the waste. Laid out on a 7-column grid.
     static int gridColumns(const core::Game& game);  // card widths: the grid's column count

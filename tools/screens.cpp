@@ -328,11 +328,27 @@ int shots(const std::string& out, const std::string& assets) {
     }
     rig.shot(out, "26-golf-play");
 
+    // The newer games, as dealt.
+    app.game() = core::Game::newYukon(5);
+    app.showBoard();
+    rig.settle();
+    rig.shot(out, "27-yukon-dealt");
+    app.game() = core::Game::newScorpion(5);
+    app.showBoard();
+    rig.settle();
+    rig.shot(out, "28-scorpion-dealt");
+    app.game() = core::Game::newFortyThieves(5);
+    app.showBoard();
+    rig.settle();
+    rig.tap(centre(rig.view.stockRect(app.game())));  // one card onto the waste
+    rig.shot(out, "29-fortythieves-dealt");
+
     // Rules pages, one per game (they must fit the screen).
     {
         const core::Variant all[] = {core::Variant::Klondike, core::Variant::DoubleKlondike, core::Variant::Spiderette,
                                      core::Variant::Spider, core::Variant::FreeCell, core::Variant::Demon,
-                                     core::Variant::Pyramid, core::Variant::TriPeaks, core::Variant::Golf};
+                                     core::Variant::Pyramid, core::Variant::TriPeaks, core::Variant::Golf,
+                                     core::Variant::Yukon, core::Variant::Scorpion, core::Variant::FortyThieves};
         int n = 0;
         for (core::Variant v : all) {
             app.push(std::make_unique<ui::RulesScreen>(app, v));
@@ -495,8 +511,9 @@ int play(int games, const std::string& assets, bool oneTap) {
         app.saveSettings();
         static const core::Variant kinds[] = {core::Variant::Klondike, core::Variant::Spiderette, core::Variant::Spider,
                                               core::Variant::FreeCell, core::Variant::DoubleKlondike, core::Variant::Demon,
-                                              core::Variant::Pyramid, core::Variant::TriPeaks, core::Variant::Golf};
-        app.startNewGame(kinds[gi % 9]);
+                                              core::Variant::Pyramid, core::Variant::TriPeaks, core::Variant::Golf,
+                                              core::Variant::Yukon, core::Variant::Scorpion, core::Variant::FortyThieves};
+        app.startNewGame(kinds[gi % 12]);
         app.showBoard();
         rig.settle();
         const auto& geo = rig.view.geometry();

@@ -83,7 +83,7 @@ void TextButton::draw(Renderer& r, const Theme& t) const {
 
 void ListRow::draw(Renderer& r, const Theme& t) const {
     r.fillRect(rect, Gray::White);
-    const int markW = t.mm(9);
+    const int markW = rect.w < t.mm(70) ? t.mm(6) : t.mm(9);  // narrower in a two-column list
     TextStyle st;
     st.sizePx = t.textPx * 13 / 10;
     st.accent = (redMark && t.color) ? Color::Red : Color::None;
@@ -92,20 +92,55 @@ void ListRow::draw(Renderer& r, const Theme& t) const {
     const int chevron = t.mm(5);
     const int x = rect.x + (mark.empty() ? 0 : markW + t.gap);
     const int w = rect.x + rect.w - chevron - t.gap - x;
-    const int titlePx = t.textPx * 115 / 100, detailPx = t.smallPx;
-    const int block = titlePx * 12 / 10 + (detail.empty() ? 0 : detailPx * 13 / 10);
+    const int titlePx = t.textPx * 115 / 100;
+    // The detail wraps onto a second line if it must (narrow columns), a little smaller if even
+    // two lines wouldn't hold it.
+    TextStyle ds;
+    ds.align = TextStyle::Align::Left;
+    ds.shade = Gray::Dark;
+    // Keep a separating dot with the word before it, so a line never starts with one.
+    std::string text = detail;
+    for (size_t at; (at = text.find(" \u00B7 ")) != std::string::npos;)
+        text.replace(at, 1, "\u00A0");
+    std::vector<std::string> lines;
+    auto wrap = [&](int size) {
+        ds.sizePx = size;
+        lines.clear();
+        std::string line, word;
+        for (size_t i = 0; i <= text.size(); ++i) {
+            if (i < text.size() && text[i] != ' ') {
+                word += text[i];
+                continue;
+            }
+            const std::string trial = line.empty() ? word : line + " " + word;
+            if (!line.empty() && r.textWidth(trial, ds) > w) {
+                lines.push_back(line);
+                line = word;
+            } else {
+                line = trial;
+            }
+            word.clear();
+        }
+        if (!line.empty()) lines.push_back(line);
+        for (const auto& l : lines)
+            if (r.textWidth(l, ds) > w) return false;
+        return lines.size() <= 2;
+    };
+    int detailPx = t.smallPx;
+    if (!text.empty())
+        while (!wrap(detailPx) && detailPx > t.smallPx * 7 / 10) detailPx -= std::max(1, t.smallPx / 20);
+    if (lines.size() > 2) lines.resize(2);
+    const int lineH = detailPx * 13 / 10;
+    const int block = titlePx * 12 / 10 + static_cast<int>(lines.size()) * lineH;
     const int top = rect.y + (rect.h - block) / 2;
     st = {};
     st.align = TextStyle::Align::Left;
     st.sizePx = titlePx;
     st.bold = true;
+    while (st.sizePx > titlePx * 8 / 10 && r.textWidth(title, st) > w) --st.sizePx;  // a long name
     r.drawText({x, top, w, titlePx * 12 / 10}, title, st);
-    if (!detail.empty()) {
-        st.bold = false;
-        st.sizePx = detailPx;
-        st.shade = Gray::Dark;
-        r.drawText({x, top + titlePx * 12 / 10, w, detailPx * 13 / 10}, detail, st);
-    }
+    for (size_t i = 0; i < lines.size(); ++i)
+        r.drawText({x, top + titlePx * 12 / 10 + static_cast<int>(i) * lineH, w, lineH}, lines[i], ds);
     // An arrow pointing on, and the rule.
     const float cx = static_cast<float>(rect.x + rect.w - chevron / 2), cy = rect.y + rect.h / 2.0f;
     const float a = chevron * 0.22f;

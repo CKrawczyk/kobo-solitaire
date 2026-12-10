@@ -47,6 +47,20 @@
 //                goes onto it (King and Ace next to each other unless setKingAceWrap(false)). The other 16 cards are
 //                the stock, turned onto the waste one at a time, with no second pass. Clearing the
 //                columns wins.
+//   Yukon      - Klondike's 7 columns with no stock: all 52 cards dealt, column 1 one card face
+//                up, columns 2..7 holding 1..6 face-down cards under 5 face-up ones. Build down in
+//                alternating colours, but any face-up card moves together with everything on top
+//                of it, in order or not. Only a King (with whatever is on it) on an empty column.
+//                4 foundations up by suit from Ace.
+//   Scorpion   - 7 columns of 7 (the first four with 3 cards face down), 3 cards kept back as a
+//                stock, dealt one each onto the first three columns at any time. Build down in
+//                the same suit; any face-up card moves with everything on top of it, as in Yukon;
+//                only a King (with what's on it) on an empty column. A King-to-Ace run of one suit
+//                is removed, as in Spider; four of them win.
+//   Forty Thieves - two decks: 10 columns of 4 cards, all face up; 8 foundations up by suit from
+//                Ace. Build down in the same suit, one card at a time (a run moves only if it could
+//                go card by card through empty columns); any card on an empty column. The other
+//                64 cards are the stock, turned onto the waste one at a time, one pass only.
 //   FreeCell   - all 52 cards face up in 8 columns (7 cards in the first four, 6 in the rest), 4
 //                free cells holding one card each, 4 foundations built up by suit from Ace. Build
 //                down in alternating colours; any card may go into an empty column. A run moves
@@ -54,6 +68,7 @@
 //                x 2^(empty columns) cards, not counting the destination column. Cards that can't
 //                be needed any more go to the foundations automatically after each move, if
 //                setAutoPlay(true) (the default; the app sets it from the player's setting).
+//                With setBakersGame(true), build down in the same suit instead (Baker's Game).
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -74,7 +89,10 @@ struct Card {
     }
 };
 
-enum class Variant { Klondike, Spiderette, Spider, FreeCell, DoubleKlondike, Demon, Pyramid, TriPeaks, Golf };
+enum class Variant {
+    Klondike, Spiderette, Spider, FreeCell, DoubleKlondike, Demon, Pyramid, TriPeaks, Golf,
+    Yukon, Scorpion, FortyThieves
+};
 // Games laid out as 28 single-card places that overlap (Pyramid, TriPeaks).
 inline bool usesPlaces(Variant v) { return v == Variant::Pyramid || v == Variant::TriPeaks; }
 // Games where cards are played from the layout onto the waste, one rank either side (TriPeaks, Golf).
@@ -85,6 +103,14 @@ inline bool isSpiderFamily(Variant v) { return v == Variant::Spiderette || v == 
 inline bool isKlondikeFamily(Variant v) { return v == Variant::Klondike || v == Variant::DoubleKlondike; }
 // Games dealt from a stock to a waste pile (with Draw 1 / Draw 3).
 inline bool usesWaste(Variant v) { return isKlondikeFamily(v) || v == Variant::Demon; }
+// Those, and Forty Thieves (one card at a time, one pass): a stock and a waste on the top row.
+inline bool dealsToWaste(Variant v) { return usesWaste(v) || v == Variant::FortyThieves; }
+// Games where finished King-to-Ace runs of a suit are taken off (Spiderette, Spider, Scorpion).
+inline bool collectsRuns(Variant v) { return isSpiderFamily(v) || v == Variant::Scorpion; }
+// Games where any face-up card moves with everything on it, in order or not (Yukon, Scorpion).
+inline bool movesAnyFaceUp(Variant v) { return v == Variant::Yukon || v == Variant::Scorpion; }
+// Games where only a King (or a pile starting with one) may go on an empty column.
+inline bool kingsOnEmpty(Variant v) { return isKlondikeFamily(v) || movesAnyFaceUp(v); }
 enum class PileKind : uint8_t { Stock, Waste, Foundation, Tableau, Cell, Reserve };
 
 struct PileRef {
@@ -133,6 +159,9 @@ public:
     static Game newPyramid(uint32_t seed);
     static Game newTriPeaks(uint32_t seed);
     static Game newGolf(uint32_t seed);
+    static Game newYukon(uint32_t seed);
+    static Game newScorpion(uint32_t seed);
+    static Game newFortyThieves(uint32_t seed);
     // A game in a given position (tests and tools). Card count is not checked here.
     static Game withLayout(Variant v, Layout l, int drawCount = 3);
 
@@ -143,7 +172,8 @@ public:
     int moves() const { return layout_.moves; }
     int columns() const {
         switch (variant_) {
-            case Variant::Spider: return 10;
+            case Variant::Spider:
+            case Variant::FortyThieves: return 10;
             case Variant::DoubleKlondike: return 9;
             case Variant::FreeCell: return 8;
             case Variant::Demon: return 4;
@@ -155,7 +185,8 @@ public:
     int foundationCount() const {
         if (variant_ == Variant::Pyramid) return 1;
         if (playsToWaste(variant_)) return 0;  // cards go to the waste
-        return (variant_ == Variant::Spider || variant_ == Variant::DoubleKlondike) ? 8 : 4;
+        return (variant_ == Variant::Spider || variant_ == Variant::DoubleKlondike ||
+                variant_ == Variant::FortyThieves) ? 8 : 4;
     }
     int cardCount() const { return foundationCount() == 8 ? 104 : 52; }
     // The rank every foundation starts from: Ace, or in Demon the rank of the card dealt up.
@@ -167,6 +198,14 @@ public:
     std::vector<int> cardsOver(int i) const;
     // FreeCell: send cards nothing could need up to the foundations after each move.
     void setAutoPlay(bool on) { autoPlay_ = on; }
+    // FreeCell: build down in the same suit (Baker's Game) instead of alternating colours.
+    void setBakersGame(bool on) { bakersGame_ = on; }
+    bool bakersGame() const { return bakersGame_; }
+    // Whether columns are built down in the same suit (Scorpion, Forty Thieves, Baker's Game).
+    bool buildsBySuit() const {
+        return variant_ == Variant::Scorpion || variant_ == Variant::FortyThieves ||
+               (variant_ == Variant::FreeCell && bakersGame_);
+    }
     // Spiderette / Spider: any descending run moves as a unit (true, the default), or only runs
     // all in one suit (false, the traditional rule). The app sets it from the player's setting.
     void setMixedRuns(bool on) { mixedRuns_ = on; }
@@ -210,8 +249,8 @@ public:
     bool canAutoFinish() const;
     bool autoFinishStep();  // moves one card to a foundation; false when none can move
 
-    // FreeCell: the most cards that can move together onto `to` (one at a time via free cells
-    // and empty columns).
+    // FreeCell, Forty Thieves: the most cards that can move together onto `to` (one at a time via
+    // free cells and empty columns).
     int maxRunLength(PileRef to) const;
 
     // --- undo ---
@@ -221,7 +260,8 @@ public:
         Game g;
         g.variant_ = variant_; g.seed_ = seed_; g.drawCount_ = drawCount_;
         g.startedDrawThree_ = startedDrawThree_; g.suits_ = suits_; g.autoPlay_ = autoPlay_;
-        g.mixedRuns_ = mixedRuns_; g.kingAceWrap_ = kingAceWrap_; g.layout_ = layout_;
+        g.mixedRuns_ = mixedRuns_; g.kingAceWrap_ = kingAceWrap_; g.bakersGame_ = bakersGame_;
+        g.layout_ = layout_;
         return g;
     }
     bool undo();
@@ -254,6 +294,7 @@ private:
     bool autoPlay_ = true;
     bool mixedRuns_ = true;
     bool kingAceWrap_ = true;
+    bool bakersGame_ = false;
     Layout layout_;
     std::vector<Layout> history_;
 };

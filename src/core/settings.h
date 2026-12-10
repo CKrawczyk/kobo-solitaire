@@ -18,6 +18,7 @@ public:
     int klondikeDraw = 3;  // draw mode for new Klondike games: 1 or 3
     int spiderSuits = 4;   // suits in new Spider games: 1, 2 or 4
     bool freeCellAutoPlay = false;  // FreeCell: cards nothing could need go up by themselves
+    bool bakersGame = false;        // FreeCell: build down in the same suit (Baker's Game)
     bool spiderMixedRuns = true;    // Spiderette / Spider: any descending run moves, whatever its suits
     bool golfWrap = true;           // Golf: King and Ace count as next to each other
     bool triPeaksWrap = true;       // TriPeaks: the same

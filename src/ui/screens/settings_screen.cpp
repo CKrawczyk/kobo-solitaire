@@ -37,6 +37,9 @@ void SettingsScreen::layout() {
         add("King and Ace", {"Next to each other", "Not next to each other"}, s.triPeaksWrap ? 0 : 1,
             [](core::Settings& c, int i) { c.triPeaksWrap = i == 0; });
     if (game_ == Variant::FreeCell)
+        add("Build down", {"Alternating colours", "By suit (Baker's Game)"}, s.bakersGame ? 1 : 0,
+            [](core::Settings& c, int i) { c.bakersGame = i == 1; });
+    if (game_ == Variant::FreeCell)
         add("Cards to the foundations", {"When I move them", "Automatically"}, s.freeCellAutoPlay ? 1 : 0,
             [](core::Settings& c, int i) { c.freeCellAutoPlay = i == 1; });
     if (core::usesWaste(game_))

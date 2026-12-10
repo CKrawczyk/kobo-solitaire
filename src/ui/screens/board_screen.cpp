@@ -43,6 +43,7 @@ std::vector<std::string> BoardScreen::gameTexts() const {
     std::string mode;
     if (v == Variant::Spider) mode = plural(game.suits(), "suit", "suits");
     else if (core::isKlondikeFamily(v) || v == Variant::Demon) mode = game.drawCount() == 3 ? "Draw 3" : "Draw 1";
+    else if (v == Variant::FreeCell && game.bakersGame()) mode = "Baker's Game";
     std::string progress = v == Variant::Pyramid
                                ? "Pass " + std::to_string(game.layout().passes) + " of " + std::to_string(core::kPyramidPasses)
                                : plural(game.moves(), "move", "moves");
@@ -199,7 +200,7 @@ bool BoardScreen::doMove(PileRef from, int index, PileRef to) {
     if (!game.move(from, index, to)) return false;
     selection_.reset();
     Rect dirty = view_.pileArea(game, from).unite(view_.pileArea(game, to));
-    if (core::isSpiderFamily(game.variant())) {  // a finished run may have gone to the bottom row
+    if (core::collectsRuns(game.variant())) {  // a finished run may have gone to the bottom row
         const BoardGeometry& g = view_.geometry();
         dirty = dirty.unite({0, g.bottomRowY, g.width, g.cardH});
     } else if (game.variant() == Variant::FreeCell || game.variant() == Variant::Demon ||
@@ -283,7 +284,7 @@ void BoardScreen::onTap(Tap tap) {
         if (game.canDeal()) {
             game.deal();
             const BoardGeometry& g = view_.geometry();
-            Rect dirty = core::usesWaste(game.variant())
+            Rect dirty = core::dealsToWaste(game.variant())
                              ? Rect{0, g.topY, g.width, g.cardH}
                              : Rect{0, g.topY, g.width, g.bottom - g.topY};  // columns and bottom row
             afterChange(dirty);

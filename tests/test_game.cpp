@@ -376,9 +376,9 @@ TEST_CASE("save and load round trip, including undo history and the home rule") 
 
 TEST_CASE("random play never loses or duplicates cards, and undo restores exactly") {
     std::mt19937 rng(2024);
-    for (int game = 0; game < 180; ++game) {
+    for (int game = 0; game < 240; ++game) {
         const auto seed = static_cast<uint32_t>(game);
-        const int kind = game % 9, round = game / 9;
+        const int kind = game % 12, round = game / 12;
         Game g = (kind == 1)   ? Game::newSpiderette(seed)
                  : (kind == 2) ? Game::newSpider(seed, 1 + round % 2 * 3)  // 1 or 4 suits
                  : (kind == 3) ? Game::newFreeCell(seed)
@@ -387,7 +387,11 @@ TEST_CASE("random play never loses or duplicates cards, and undo restores exactl
                  : (kind == 6) ? Game::newPyramid(seed)
                  : (kind == 7) ? Game::newTriPeaks(seed)
                  : (kind == 8) ? Game::newGolf(seed)
+                 : (kind == 9) ? Game::newYukon(seed)
+                 : (kind == 10) ? Game::newScorpion(seed)
+                 : (kind == 11) ? Game::newFortyThieves(seed)
                                : Game::newKlondike(seed, round % 2 ? 3 : 1);
+        if (kind == 3) g.setBakersGame(round % 2 == 1);
         const auto startIds = cardIds(g);
         for (int step = 0; step < 300; ++step) {
             // Collect every legal action.
@@ -941,6 +945,135 @@ TEST_CASE("golf: one rank up or down onto the waste; King and Ace next to each o
     REQUIRE(h.move(col(0), 0, kWaste));      // King on a Queen
     CHECK(h.isWon());
     CHECK(!g.isWon());
+}
+
+TEST_CASE("baker's game: FreeCell built down by suit, and every card that can go up does") {
+    Layout l;
+    l.tableau[0] = {up(9, Suit::Hearts)};
+    l.tableau[1] = {up(8, Suit::Spades), up(8, Suit::Hearts)};
+    l.tableau[2] = {up(10, Suit::Hearts), up(9, Suit::Hearts)};
+    Game g = Game::withLayout(Variant::FreeCell, l, 1);
+    g.setAutoPlay(false);
+    CHECK(!g.canMove(col(1), 1, col(0)));     // plain FreeCell: 8h can't go on 9h (both red)...
+    g.setBakersGame(true);
+    CHECK(g.buildsBySuit());
+    CHECK(g.canMove(col(1), 1, col(0)));      // ...in Baker's Game it can
+    CHECK(g.canPick(col(2), 0));              // 10h-9h is a run of one suit
+    g.setBakersGame(false);
+    CHECK(!g.canPick(col(2), 0));             // not alternating colours
+
+    // Auto-play: a 3 goes up once its 2 is up, even with no black 2s up (it can't be needed).
+    Layout a;
+    a.foundations[0] = {up(1, Suit::Hearts), up(2, Suit::Hearts)};
+    a.tableau[0] = {up(9, Suit::Clubs), up(3, Suit::Hearts)};
+    a.tableau[1] = {up(5, Suit::Spades)};
+    a.tableau[2] = {up(4, Suit::Clubs)};
+    Game b = Game::withLayout(Variant::FreeCell, a, 1);
+    b.setBakersGame(true);
+    REQUIRE(b.move(col(1), 0, col(3)));       // any move triggers auto-play
+    CHECK(b.pile(fnd(0)).size() == 3u);
+    Game f = Game::withLayout(Variant::FreeCell, a, 1);
+    REQUIRE(f.move(col(1), 0, col(3)));
+    CHECK(f.pile(fnd(0)).size() == 2u);       // plain FreeCell keeps it: a black 2 could need it
+}
+
+TEST_CASE("yukon deal: 52 cards, no stock, columns of 1 and then 6..11 with 5 face up") {
+    Game g = Game::newYukon(3);
+    CHECK(totalCards(g) == 52);
+    CHECK(allDistinct(g));
+    CHECK(g.layout().stock.empty());
+    CHECK(!g.canDeal());
+    for (int c = 0; c < 7; ++c) {
+        const auto& p = g.pile(col(c));
+        REQUIRE(p.size() == static_cast<size_t>(c == 0 ? 1 : c + 5));
+        for (int i = 0; i < static_cast<int>(p.size()); ++i) CHECK(p[static_cast<size_t>(i)].faceUp == (i >= c));
+    }
+}
+
+TEST_CASE("yukon: any face-up card moves with whatever is on it; Kings only on empty columns") {
+    Layout l;
+    l.tableau[0] = {down(2, Suit::Clubs), up(7, Suit::Spades), up(3, Suit::Diamonds), up(12, Suit::Clubs)};
+    l.tableau[1] = {up(8, Suit::Hearts)};
+    l.tableau[2] = {up(13, Suit::Hearts), up(5, Suit::Clubs)};
+    Game g = Game::withLayout(Variant::Yukon, l, 1);
+    CHECK(!g.canPick(col(0), 0));             // face down
+    CHECK(g.canPick(col(0), 1));              // 7s with 3d and Qc on it: out of order, still fine
+    REQUIRE(g.move(col(0), 1, col(1)));       // 7s on 8h (alternating colours)
+    CHECK(g.pile(col(1)).size() == 4u);
+    CHECK(g.pile(col(0)).back().faceUp);      // the 2c turned over
+    CHECK(!g.canMove(col(0), 0, col(3)));     // a 2 on an empty column: no
+    CHECK(g.canMove(col(2), 0, col(3)));      // a King, with the 5c on it: yes
+    CHECK(!g.canAutoFinish());                // the 3d on the 7s: columns not in order
+}
+
+TEST_CASE("scorpion deal: 7 columns of 7, three face down in the first four, 3-card stock") {
+    Game g = Game::newScorpion(9);
+    CHECK(totalCards(g) == 52);
+    CHECK(allDistinct(g));
+    CHECK(g.layout().stock.size() == 3u);
+    for (int c = 0; c < 7; ++c) {
+        const auto& p = g.pile(col(c));
+        REQUIRE(p.size() == 7u);
+        for (int i = 0; i < 7; ++i) CHECK(p[static_cast<size_t>(i)].faceUp == !(c < 4 && i < 3));
+    }
+    REQUIRE(g.canDeal());
+    REQUIRE(g.deal());                        // one card on each of the first three columns
+    CHECK(g.pile(col(0)).size() == 8u);
+    CHECK(g.pile(col(2)).size() == 8u);
+    CHECK(g.pile(col(3)).size() == 7u);
+    CHECK(!g.canDeal());
+}
+
+TEST_CASE("scorpion: build by suit, any face-up card moves, King-to-Ace runs come off") {
+    Layout l;
+    for (int r = 13; r >= 2; --r) l.tableau[0].push_back(up(r, Suit::Spades));  // K..2 of spades
+    l.tableau[1] = {up(1, Suit::Spades), up(9, Suit::Hearts)};
+    l.tableau[2] = {up(10, Suit::Hearts)};
+    l.tableau[3] = {up(10, Suit::Clubs)};
+    Game g = Game::withLayout(Variant::Scorpion, l, 1);
+    CHECK(!g.canMove(col(1), 1, col(3)));     // 9h on 10c: not the same suit
+    CHECK(g.canMove(col(1), 1, col(2)));      // 9h on 10h
+    CHECK(g.canMove(col(1), 0, col(0)));      // As (with the 9h on it) onto the 2s
+    REQUIRE(g.move(col(1), 0, col(0)));
+    // The 9h went along, so the run isn't complete yet.
+    CHECK(g.pile(fnd(0)).empty());
+    REQUIRE(g.move(col(0), 13, col(2)));      // 9h on 10h: K..A of spades is complete
+    CHECK(g.pile(fnd(0)).size() == 13u);
+    CHECK(g.pile(col(0)).empty());
+}
+
+TEST_CASE("forty thieves deal: two decks, 10 columns of 4 face up, 64 in the stock") {
+    Game g = Game::newFortyThieves(2);
+    CHECK(totalCards(g) == 104);
+    CHECK(g.columns() == 10);
+    CHECK(g.foundationCount() == 8);
+    CHECK(g.layout().stock.size() == 64u);
+    for (int c = 0; c < 10; ++c) {
+        REQUIRE(g.pile(col(c)).size() == 4u);
+        for (const auto& card : g.pile(col(c))) CHECK(card.faceUp);
+    }
+    for (int i = 0; i < 64; ++i) REQUIRE(g.deal());
+    CHECK(!g.canDeal());                      // one pass only
+    CHECK(g.layout().waste.size() == 64u);
+}
+
+TEST_CASE("forty thieves: by suit, one card at a time unless empty columns allow more") {
+    Layout l;
+    l.tableau[0] = {up(9, Suit::Clubs), up(8, Suit::Clubs)};
+    l.tableau[1] = {up(10, Suit::Clubs)};
+    l.tableau[2] = {up(10, Suit::Hearts)};
+    for (int c = 3; c < 10; ++c) l.tableau[static_cast<size_t>(c)] = {up(13, Suit::Diamonds)};
+    l.waste = {up(1, Suit::Hearts)};
+    l.stock = {down(5, Suit::Spades)};
+    Game g = Game::withLayout(Variant::FortyThieves, l, 1);
+    CHECK(g.canMove(kWaste, 0, fnd(0)));      // the Ace from the waste goes up
+    CHECK(!g.canMove(col(0), 1, col(2)));     // 8c on 10h: no
+    CHECK(!g.canPick(col(0), 0));             // two cards, no empty column: one at a time only
+    CHECK(g.canMove(col(0), 1, col(1)) == false);  // 8c on 10c: not one lower
+    l.tableau[3].clear();                     // with one empty column, a run of two can move
+    Game h = Game::withLayout(Variant::FortyThieves, l, 1);
+    CHECK(h.canMove(col(0), 0, col(1)));      // 9c-8c onto 10c
+    CHECK(h.canMove(col(0), 1, col(3)));      // any card onto an empty column
 }
 
 TEST_CASE("freecell: with auto-play off, cards only go up when moved there") {

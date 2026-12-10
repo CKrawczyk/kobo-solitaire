@@ -60,13 +60,13 @@ Rect BoardView::stockRect(const Game& game) const {
     if (game.variant() == core::Variant::Pyramid) return {g_.colX(0), g_.bottomRowY, g_.cardW, g_.cardH};
     if (game.variant() == core::Variant::TriPeaks) return {g_.colX(3), trackY(game), g_.cardW, g_.cardH};
     if (game.variant() == core::Variant::Golf) return {g_.colX(2), trackY(game), g_.cardW, g_.cardH};
-    if (core::isSpiderFamily(game.variant()))
+    if (core::collectsRuns(game.variant()))
         return {g_.colX(game.columns() - 1), g_.bottomRowY, g_.cardW, g_.cardH};
     return {g_.colX(0), g_.topY, g_.cardW, g_.cardH};
 }
 
 bool BoardView::foundationsAtBottom(const Game& game) const {
-    return core::isSpiderFamily(game.variant()) || game.variant() == core::Variant::DoubleKlondike;
+    return core::collectsRuns(game.variant()) || game.variant() == core::Variant::DoubleKlondike;
 }
 
 int BoardView::wasteY(const Game& game) const {
@@ -98,15 +98,22 @@ int BoardView::wasteX(const Game& game) const {
     return game.variant() == core::Variant::TriPeaks ? g_.colX(5) : g_.colX(1);
 }
 
+int BoardView::firstFoundationCol(const Game& game) const {
+    // The top row: free cells then foundations (FreeCell); stock, waste and 8 foundations (Forty
+    // Thieves); otherwise stock, waste, a gap, and 4 foundations.
+    if (game.variant() == core::Variant::FreeCell) return core::kFreeCells;
+    if (game.variant() == core::Variant::FortyThieves) return 2;
+    return 3;
+}
+
 Rect BoardView::foundationRect(const Game& game, int f) const {
     if (game.variant() == core::Variant::Pyramid) return {g_.colX(6), g_.bottomRowY, g_.cardW, g_.cardH};
     if (foundationsAtBottom(game)) return {g_.colX(f), g_.bottomRowY, g_.cardW, g_.cardH};
-    if (game.variant() == core::Variant::FreeCell) return {g_.colX(4 + f), g_.topY, g_.cardW, g_.cardH};
-    return {g_.colX(3 + f), g_.topY, g_.cardW, g_.cardH};
+    return {g_.colX(firstFoundationCol(game) + f), g_.topY, g_.cardW, g_.cardH};
 }
 
 int BoardView::tableauTop(const Game& game) const {
-    return core::isSpiderFamily(game.variant()) || game.variant() == core::Variant::Golf ? g_.topY : g_.tableauY;
+    return core::collectsRuns(game.variant()) || game.variant() == core::Variant::Golf ? g_.topY : g_.tableauY;
 }
 
 int BoardView::tableauBottom(const Game& game) const {
@@ -235,21 +242,24 @@ std::optional<BoardHit> BoardView::hit(const Game& game, Point p) const {
                                                : PileRef{PileKind::Foundation, col - core::kFreeCells};
             return BoardHit{r, topIndex(r)};
         }
-    } else if (core::usesWaste(game.variant())) {
-        if (p.y < g_.topY + g_.cardH + rowGap / 2) {  // top row
-            if (col == 0) return BoardHit{{PileKind::Stock, 0}, topIndex({PileKind::Stock, 0})};
+    } else if (core::dealsToWaste(game.variant()) || game.variant() == core::Variant::Yukon) {
+        if (p.y < g_.topY + g_.cardH + rowGap / 2) {  // top row: stock, waste, foundations
+            const bool hasStock = game.variant() != core::Variant::Yukon;
+            if (hasStock && col == 0) return BoardHit{{PileKind::Stock, 0}, topIndex({PileKind::Stock, 0})};
             Rect waste = pileArea(game, {PileKind::Waste, 0});
-            if (p.x >= waste.x && p.x < waste.x + waste.w)
+            if (game.drawCount() == 1) waste.w = g_.cardW;  // no fan: the next column is a foundation
+            if (hasStock && p.x >= waste.x && p.x < waste.x + waste.w)
                 return BoardHit{{PileKind::Waste, 0}, topIndex({PileKind::Waste, 0})};
-            if (col >= 3 && !foundationsAtBottom(game)) {
-                PileRef f{PileKind::Foundation, col - 3};
+            const int first = firstFoundationCol(game);
+            if (col >= first && col - first < game.foundationCount() && !foundationsAtBottom(game)) {
+                PileRef f{PileKind::Foundation, col - first};
                 return BoardHit{f, topIndex(f)};
             }
             return std::nullopt;
         }
     }
     if (foundationsAtBottom(game) && p.y >= g_.bottomRowY - rowGap / 2) {  // bottom row
-        if (core::isSpiderFamily(game.variant()) && col == game.columns() - 1)
+        if (core::collectsRuns(game.variant()) && col == game.columns() - 1)
             return BoardHit{{PileKind::Stock, 0}, topIndex({PileKind::Stock, 0})};
         if (col < game.foundationCount()) {
             PileRef f{PileKind::Foundation, col};
@@ -425,17 +435,18 @@ void BoardView::draw(Renderer& r, const Theme& t, const Game& game,
     const bool klondike = core::isKlondikeFamily(game.variant());
     const bool pyramid = game.variant() == core::Variant::Pyramid;
     const bool places = core::usesPlaces(game.variant());
-    const bool waste = core::usesWaste(game.variant()) || places || core::playsToWaste(game.variant());
+    const bool waste = core::dealsToWaste(game.variant()) || places || core::playsToWaste(game.variant());
 
-    // Stock (none in FreeCell).
-    if (game.variant() != core::Variant::FreeCell) {
+    // Stock (none in FreeCell or Yukon).
+    if (game.variant() != core::Variant::FreeCell && game.variant() != core::Variant::Yukon) {
         PileRef s{PileKind::Stock, 0};
         Rect b = stockRect(game);
         const auto& stock = game.pile(s);
         if (!stock.empty()) {
             drawBack(r, t, b);
-            const bool tri = core::playsToWaste(game.variant());
-            if (!waste || tri) {  // Spiderette / Spider: deals left; TriPeaks, Golf: cards left
+            // Spiderette, Spider, Scorpion: deals left; TriPeaks, Golf, Forty Thieves: cards left.
+            const bool tri = core::playsToWaste(game.variant()) || game.variant() == core::Variant::FortyThieves;
+            if (!waste || tri) {
                 TextStyle st;
                 st.bold = true;
                 st.sizePx = b.w * 34 / 100;
@@ -492,7 +503,7 @@ void BoardView::draw(Renderer& r, const Theme& t, const Game& game,
         PileRef p{PileKind::Foundation, f};
         const auto& cards = game.pile(p);
         Rect b = pileArea(game, p);
-        const bool spider = core::isSpiderFamily(game.variant());
+        const bool spider = core::collectsRuns(game.variant());
         const std::string base = pyramid ? "" : spider ? "K" : core::rankLabel(game.baseRank());
         if (cards.empty()) drawSlot(r, t, b, base.c_str());
         else drawCard(r, t, b, spider ? cards.front() : cards.back());  // Spiderette / Spider: show the King

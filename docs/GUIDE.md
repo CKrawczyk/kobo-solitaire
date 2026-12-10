@@ -77,6 +77,28 @@ foundations by themselves if you choose **Automatically** in Settings (off at fi
 cards go up only when you send them, for example by tapping a card twice). When every column runs
 high to low, **Finish** plays the rest out.
 
+**Baker's Game** is FreeCell built down in the same suit instead of alternating colours: choose
+**By suit (Baker's Game)** under **Build down** in FreeCell's Settings. With **Automatically** on,
+every card that can go up does (nothing could need it).
+
+**Yukon.** Klondike's seven columns with no stock: every card is dealt at the start (the first
+column one card; the others 1 to 6 face down under 5 face up). Build down in alternating colours,
+but any face-up card can be moved, taking all the cards on top of it along, in order or not. Only
+a King (with whatever is on it) goes into an empty column. Foundations top right, as in Klondike;
+**Finish** appears once every card is face up and every column runs high to low.
+
+**Scorpion.** Seven columns of seven, the first four with three cards face down; the other three
+cards are the stock (bottom right), dealt one each onto the first three columns whenever you tap
+it. Build down in the same suit; as in Yukon, any face-up card moves with everything on it, and
+only a King goes into an empty column. A finished King-to-Ace run of one suit goes to the bottom
+row, as in Spider; four of them win.
+
+**Forty Thieves.** Two decks: ten columns of four cards, all face up, and eight foundations along
+the top next to the stock and waste. Build down in the same suit, one card at a time: a run moves
+together only if it could be moved card by card through empty columns (two cards with one empty
+column, four with two). Any card goes into an empty column. The stock is turned one card at a time
+onto the waste, once only; the number on it shows how many cards are left.
+
 ## Playing
 
 - **Tap a card** to pick it up, together with everything on top of it (outlined in black), then
@@ -87,8 +109,8 @@ high to low, **Finish** plays the rest out.
 - **Tap the stock** (top left in Klondike, bottom right in Spiderette and Spider) to deal. In Klondike, tapping the empty stock turns the waste over
   (marked ↻).
 - **Undo** steps back one move at a time (up to 500 moves).
-- **New** opens a page listing the games (Klondike, Double Klondike, Spiderette, Spider, FreeCell,
-  Demon, Pyramid, TriPeaks, Golf), each with a line about it; tap one to start it. It warns you if the
+- **New** opens a page listing the games (Klondike, Double Klondike, Yukon, Demon, FreeCell,
+  Forty Thieves, Spiderette, Spider, Scorpion, Pyramid, TriPeaks, Golf), in two columns, each with a line about it; tap one to start it. It warns you if the
   current game would be lost; **Cancel** goes back to it.
 - **Exit** closes the game. It is saved after every move and reopens where you left off; with no
   saved game (the first time, or after a win), it opens a new Klondike game.
@@ -118,8 +140,8 @@ level when it exits, so Kobo's own brightness setting still matches the light.
 
 **Settings** (in the bottom bar) shows the settings for the game you're playing: the draw mode for new
 Klondike, Double Klondike and Demon games; the number of suits for new Spider games; whether
-Spider and Spiderette runs can mix suits; whether FreeCell sends cards to the foundations by
-itself; whether King and Ace are next to each other in TriPeaks and in Golf (each its own setting); and, for every game, red suits in colour or as outlines (black and white), tap mode
+Spider and Spiderette runs can mix suits; whether FreeCell builds by suit (Baker's Game) and sends cards to the
+foundations by itself; whether King and Ace are next to each other in TriPeaks and in Golf (each its own setting); and, for every game, red suits in colour or as outlines (black and white), tap mode
 (*Select, then place*, or *Move straight away*: one tap sends a card to its best place; not in
 TriPeaks or Golf, where a tap always plays the card), and how
 often the screen does a full clearing refresh. **Rules of …** at the bottom explains the rules of
@@ -183,7 +205,7 @@ orientation used, every tap and the tilt sensor's readings.
 
 | Path | What |
 |---|---|
-| `src/core/game.*` | The rules engine: all nine games, undo, saving |
+| `src/core/game.*` | The rules engine: all twelve games, undo, saving |
 | `src/core/settings.*` | Player settings |
 | `src/ui/board_view.*` | Board layout, card drawing, hit testing |
 | `src/ui/screens/` | Game, New game, Settings and Rules screens |

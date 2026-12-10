@@ -36,6 +36,7 @@ std::string Settings::toJson() const {
                 {"freeCellAutoPlay", freeCellAutoPlay},
                 {"spiderMixedRuns", spiderMixedRuns},
                 {"golfWrap", golfWrap},
+                {"bakersGame", bakersGame},
                 {"triPeaksWrap", triPeaksWrap},
                 {"oneTapMoves", oneTapMoves}}
         .dump();
@@ -57,6 +58,7 @@ Settings Settings::fromJson(const std::string& text) {
     s.freeCellAutoPlay = j.value("freeCellAutoPlay", false);
     s.spiderMixedRuns = j.value("spiderMixedRuns", true);
     s.golfWrap = j.value("golfWrap", true);
+    s.bakersGame = j.value("bakersGame", false);
     s.triPeaksWrap = j.value("triPeaksWrap", true);
     s.oneTapMoves = j.value("oneTapMoves", false);
     return s;

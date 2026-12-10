@@ -19,6 +19,9 @@ std::string RulesScreen::title(Variant v) {
         case Variant::Pyramid: return "Pyramid";
         case Variant::TriPeaks: return "TriPeaks";
         case Variant::Golf: return "Golf";
+        case Variant::Yukon: return "Yukon";
+        case Variant::Scorpion: return "Scorpion";
+        case Variant::FortyThieves: return "Forty Thieves";
     }
     return "";
 }
@@ -69,14 +72,46 @@ std::vector<std::string> RulesScreen::paragraphs(Variant v) {
         case Variant::FreeCell:
             return {"Goal: build all four foundations (top right) up by suit, from Ace to King. Every "
                     "card is dealt face up, so it's all skill.",
-                    "Columns build down in alternating colours, and any card can go into an empty "
-                    "column. Each of the four free cells (top left) holds one card.",
+                    "Columns build down in alternating colours (or in the same suit, with Baker's Game "
+                    "chosen in Settings), and any card can go into an empty column. Each of the four "
+                    "free cells (top left) holds one card.",
                     "A run moves together when there's room to move it a card at a time: up to (empty "
                     "free cells + 1) cards, doubled for each empty column other than the one it's going "
                     "to.",
                     "Tap a card, then where it should go; tap it twice to send it up to its "
                     "foundation. With \"Automatically\" in Settings, cards nothing else could need go "
                     "up by themselves. Once every column runs high to low, Finish plays the rest out."};
+        case Variant::Yukon:
+            return {"Goal: build all four foundations (top right) up by suit, from Ace to King.",
+                    "Columns build down in alternating colours. Unlike Klondike, any face-up card can "
+                    "be moved, taking every card on top of it along, in order or not. A face-down card "
+                    "turns over once it's uncovered.",
+                    "Only a King, with whatever is on it, can go into an empty column. There is no "
+                    "stock: every card is dealt at the start.",
+                    playing,
+                    "Once every card is face up and every column runs high to low, Finish plays the "
+                    "rest out."};
+        case Variant::Scorpion:
+            return {"Goal: build four runs from King down to Ace, each in one suit. A finished run "
+                    "is taken off to the bottom row; four of them win.",
+                    "Columns build down in the same suit. Any face-up card can be moved, taking every "
+                    "card on top of it along, in order or not. A face-down card turns over once it's "
+                    "uncovered.",
+                    "Only a King, with whatever is on it, can go into an empty column.",
+                    "The stock (bottom right) holds three cards. Tap it, at any time, to deal one onto "
+                    "each of the first three columns.",
+                    pickUp};
+        case Variant::FortyThieves:
+            return {"Goal: build all eight foundations (top right) up by suit, from Ace to King. Two "
+                    "decks are used, and every card is dealt face up.",
+                    "Columns build down in the same suit, and any card can go into an empty column. "
+                    "Cards move one at a time: a run moves together only if it could go card by card "
+                    "through empty columns (2 cards with one empty column, 4 with two, and so on).",
+                    "Tap the stock (top left) to turn one card onto the waste; its top card can be "
+                    "played. The stock is gone through only once.",
+                    playing,
+                    "Once the stock is used up and every column runs high to low, Finish plays the "
+                    "rest out."};
         case Variant::Demon:
             return {"Goal: build all four foundations (top right) up by suit. The first card dealt "
                     "there sets the starting rank for all four (shown on the empty ones), and they go "

@@ -67,7 +67,10 @@ std::string describeGame(const Game& g) {
         case Variant::Spiderette: return "Spiderette";
         case Variant::Spider:
             return "Spider, " + std::to_string(g.suits()) + (g.suits() == 1 ? " suit" : " suits");
-        case Variant::FreeCell: return "FreeCell";
+        case Variant::FreeCell: return g.bakersGame() ? "FreeCell (Baker's Game)" : "FreeCell";
+        case Variant::Yukon: return "Yukon";
+        case Variant::Scorpion: return "Scorpion";
+        case Variant::FortyThieves: return "Forty Thieves";
         case Variant::Pyramid: return "Pyramid";
         case Variant::TriPeaks: return "TriPeaks";
         case Variant::Golf: return "Golf";
@@ -192,6 +195,63 @@ Game Game::newTriPeaks(uint32_t seed) {
     g.layout_.waste.push_back(deck[28]);
     g.layout_.waste.back().faceUp = true;
     g.layout_.stock.assign(deck.begin() + 29, deck.end());
+    for (auto& c : g.layout_.stock) c.faceUp = false;
+    return g;
+}
+
+Game Game::newYukon(uint32_t seed) {
+    // Column c (0..6) gets c face-down cards, then 5 face up (column 0: one card, face up).
+    Game g;
+    g.variant_ = Variant::Yukon;
+    g.seed_ = seed;
+    g.drawCount_ = 1;
+    g.startedDrawThree_ = false;
+    std::vector<Card> deck = shuffledDeck(seed);
+    size_t next = 0;
+    for (int c = 0; c < 7; ++c) {
+        auto& col = g.layout_.tableau[static_cast<size_t>(c)];
+        const int down = c, up = c == 0 ? 1 : 5;
+        for (int i = 0; i < down + up; ++i) {
+            Card card = deck[next++];
+            card.faceUp = i >= down;
+            col.push_back(card);
+        }
+    }
+    return g;
+}
+
+Game Game::newScorpion(uint32_t seed) {
+    // 7 columns of 7, row by row; in the first four columns the top three cards are face down.
+    // The last three cards are the stock.
+    Game g;
+    g.variant_ = Variant::Scorpion;
+    g.seed_ = seed;
+    g.drawCount_ = 1;
+    g.startedDrawThree_ = false;
+    std::vector<Card> deck = shuffledDeck(seed);
+    for (size_t i = 0; i < 49; ++i) {
+        const size_t row = i / 7, col = i % 7;
+        deck[i].faceUp = !(row < 3 && col < 4);
+        g.layout_.tableau[col].push_back(deck[i]);
+    }
+    g.layout_.stock.assign(deck.begin() + 49, deck.end());
+    for (auto& c : g.layout_.stock) c.faceUp = false;
+    return g;
+}
+
+Game Game::newFortyThieves(uint32_t seed) {
+    // Two decks: 10 columns of 4 cards, all face up; the other 64 cards are the stock.
+    Game g;
+    g.variant_ = Variant::FortyThieves;
+    g.seed_ = seed;
+    g.drawCount_ = 1;
+    g.startedDrawThree_ = false;
+    std::vector<Card> deck = shuffledSpiderDecks(seed, 4);
+    for (size_t i = 0; i < 40; ++i) {
+        deck[i].faceUp = true;
+        g.layout_.tableau[i % 10].push_back(deck[i]);
+    }
+    g.layout_.stock.assign(deck.begin() + 40, deck.end());
     for (auto& c : g.layout_.stock) c.faceUp = false;
     return g;
 }
@@ -355,7 +415,7 @@ void Game::flipExposed() {
 }
 
 void Game::collectCompletedRuns() {
-    if (!isSpiderFamily(variant_)) return;
+    if (!collectsRuns(variant_)) return;
     for (int c = 0; c < columns(); ++c) {
         auto& col = layout_.tableau[static_cast<size_t>(c)];
         if (col.size() < 13) continue;
@@ -393,7 +453,9 @@ void Game::autoPlaySafe() {
     // Aces and 2s always, otherwise when both opposite-colour cards one rank lower are already
     // up (the usual FreeCell rule).
     auto safe = [&](const Card& c) {
-        if (c.rank <= 2) return true;
+        // Baker's Game: only the card one lower in the same suit could build on it, and that is
+        // already up (it had to be, for this one to go up), so every card is safe.
+        if (c.rank <= 2 || bakersGame_) return true;
         for (Suit s : {Suit::Spades, Suit::Hearts, Suit::Diamonds, Suit::Clubs})
             if (isRed(s) != isRed(c.suit) && foundationRank(layout_, 4, s) < c.rank - 1) return false;
         return true;
@@ -423,7 +485,8 @@ void Game::autoPlaySafe() {
 
 int Game::maxRunLength(PileRef to) const {
     int freeCells = 0, emptyColumns = 0;
-    for (const auto& c : layout_.cells) freeCells += c.empty() ? 1 : 0;
+    if (variant_ == Variant::FreeCell)
+        for (const auto& c : layout_.cells) freeCells += c.empty() ? 1 : 0;
     for (int c = 0; c < columns(); ++c)
         if (layout_.tableau[static_cast<size_t>(c)].empty() && !(to.kind == PileKind::Tableau && to.index == c))
             ++emptyColumns;
@@ -453,7 +516,8 @@ bool Game::canDeal() const {
     if (variant_ == Variant::FreeCell) return false;
     if (variant_ == Variant::Pyramid)
         return !layout_.stock.empty() || (!layout_.waste.empty() && layout_.passes < kPyramidPasses);
-    if (playsToWaste(variant_)) return !layout_.stock.empty();
+    if (playsToWaste(variant_) || variant_ == Variant::FortyThieves) return !layout_.stock.empty();
+    if (variant_ == Variant::Yukon) return false;
     if (usesWaste(variant_)) return !layout_.stock.empty() || !layout_.waste.empty();
     return !layout_.stock.empty() && !dealBlockedByEmptyColumn();
 }
@@ -461,7 +525,7 @@ bool Game::canDeal() const {
 bool Game::deal() {
     if (!canDeal()) return false;
     pushHistory();
-    if (playsToWaste(variant_)) {
+    if (playsToWaste(variant_) || variant_ == Variant::FortyThieves) {
         Card c = layout_.stock.back();
         layout_.stock.pop_back();
         c.faceUp = true;
@@ -522,11 +586,16 @@ bool Game::runIsMovable(const std::vector<Card>& cards, int index) const {
     if (index < 0 || index >= static_cast<int>(cards.size())) return false;
     for (size_t i = static_cast<size_t>(index); i < cards.size(); ++i) {
         if (!cards[i].faceUp) return false;
-        if (i == static_cast<size_t>(index)) continue;
+        // Yukon, Scorpion: whatever is on a face-up card goes with it, in order or not.
+        if (i == static_cast<size_t>(index) || movesAnyFaceUp(variant_)) continue;
         const Card& above = cards[i - 1];
         const Card& c = cards[i];
         if (!follows(c.rank, above.rank)) return false;
-        if (!isSpiderFamily(variant_) && isRed(c.suit) == isRed(above.suit)) return false;
+        if (buildsBySuit()) {
+            if (c.suit != above.suit) return false;
+        } else if (!isSpiderFamily(variant_) && isRed(c.suit) == isRed(above.suit)) {
+            return false;
+        }
         // Spiderette and Spider: any descending run moves as a unit, whatever the suits; or, with
         // mixed runs off, only a run all in one suit.
         if (isSpiderFamily(variant_) && !mixedRuns_ && c.suit != above.suit) return false;
@@ -541,8 +610,9 @@ bool Game::canPick(PileRef from, int index) const {
         case PileKind::Stock: return false;
         case PileKind::Waste:  // (TriPeaks, Golf: the waste is where cards go, not where they come from)
             return !playsToWaste(variant_) && index == static_cast<int>(cards.size()) - 1;
-        case PileKind::Foundation:  // Klondike lets the top foundation card come back down
-            return isKlondikeFamily(variant_) && index == static_cast<int>(cards.size()) - 1;
+        case PileKind::Foundation:  // Klondike and Yukon let the top foundation card come back down
+            return (isKlondikeFamily(variant_) || variant_ == Variant::Yukon) &&
+                   index == static_cast<int>(cards.size()) - 1;
         case PileKind::Tableau:
             if (variant_ == Variant::Golf) return index == static_cast<int>(cards.size()) - 1;
             if (usesPlaces(variant_)) {
@@ -553,8 +623,8 @@ bool Game::canPick(PileRef from, int index) const {
                 return variant_ == Variant::Pyramid && over.size() == 1 && placeFree(over[0]);
             }
             if (!runIsMovable(cards, index)) return false;
-            // FreeCell: no longer than could move onto another (non-empty) column.
-            return variant_ != Variant::FreeCell ||
+            // FreeCell, Forty Thieves: no longer than could move onto another (non-empty) column.
+            return (variant_ != Variant::FreeCell && variant_ != Variant::FortyThieves) ||
                    static_cast<int>(cards.size()) - index <= maxRunLength({PileKind::Stock, 0});
         case PileKind::Cell: return index == 0;
         case PileKind::Reserve: return index == static_cast<int>(cards.size()) - 1;
@@ -563,9 +633,10 @@ bool Game::canPick(PileRef from, int index) const {
 }
 
 bool Game::fitsOnTableau(const Card& moving, const std::vector<Card>& dest) const {
-    if (dest.empty()) return !isKlondikeFamily(variant_) || moving.rank == 13;
+    if (dest.empty()) return !kingsOnEmpty(variant_) || moving.rank == 13;
     const Card& top = dest.back();
     if (!top.faceUp || !follows(moving.rank, top.rank)) return false;
+    if (buildsBySuit()) return top.suit == moving.suit;
     return isSpiderFamily(variant_) || isRed(top.suit) != isRed(moving.suit);
 }
 
@@ -597,14 +668,15 @@ bool Game::canMove(PileRef from, int index, PileRef to) const {
         case PileKind::Waste:
         case PileKind::Reserve: return false;
         case PileKind::Foundation: {
-            if (isSpiderFamily(variant_) || count != 1) return false;
+            if (collectsRuns(variant_) || count != 1) return false;
             const auto& f = pile(to);
             if (f.empty()) return moving.rank == baseRank();
             return f.back().suit == moving.suit && follows(f.back().rank, moving.rank);
         }
         case PileKind::Tableau:
             return fitsOnTableau(moving, pile(to)) &&
-                   (variant_ != Variant::FreeCell || count <= maxRunLength(to));
+                   ((variant_ != Variant::FreeCell && variant_ != Variant::FortyThieves) ||
+                    count <= maxRunLength(to));
         case PileKind::Cell: return variant_ == Variant::FreeCell && count == 1 && pile(to).empty();
     }
     return false;
@@ -718,8 +790,13 @@ bool Game::isWon() const {
 
 bool Game::canAutoFinish() const {
     if (isWon()) return false;
-    if (variant_ == Variant::FreeCell) {
-        // Every column runs high to low (any suits), so cards can go up lowest first.
+    if (variant_ == Variant::FreeCell || variant_ == Variant::Yukon || variant_ == Variant::FortyThieves) {
+        // Every card face up, no stock or waste left, and every column runs high to low (any
+        // suits): cards can go up lowest first.
+        if (!layout_.stock.empty() || !layout_.waste.empty()) return false;
+        for (const auto& col : layout_.tableau)
+            for (const auto& c : col)
+                if (!c.faceUp) return false;
         for (int c = 0; c < columns(); ++c) {
             const auto& col = layout_.tableau[static_cast<size_t>(c)];
             for (size_t i = 1; i < col.size(); ++i)
@@ -738,7 +815,9 @@ bool Game::canAutoFinish() const {
 }
 
 bool Game::autoFinishStep() {
-    if (!usesWaste(variant_) && variant_ != Variant::FreeCell) return false;
+    if (!usesWaste(variant_) && variant_ != Variant::FreeCell && variant_ != Variant::Yukon &&
+        variant_ != Variant::FortyThieves)
+        return false;
     // Rank above the foundations' base (Demon wraps round), so "lowest" means next needed.
     auto order = [&](int rank) { return (rank - baseRank() + 13) % 13; };
     // Lowest card first, so every move is legal and the foundations fill evenly.
@@ -869,6 +948,9 @@ std::string Game::toJson() const {
                        : variant_ == Variant::Pyramid    ? "Pyramid"
                        : variant_ == Variant::TriPeaks   ? "TriPeaks"
                        : variant_ == Variant::Golf       ? "Golf"
+                       : variant_ == Variant::Yukon      ? "Yukon"
+                       : variant_ == Variant::Scorpion   ? "Scorpion"
+                       : variant_ == Variant::FortyThieves ? "FortyThieves"
                                                          : "DoubleKlondike";
     std::string out;
     out.reserve(4096 + std::min<size_t>(history_.size(), 200) * 512);
@@ -903,6 +985,9 @@ Game Game::fromJson(const std::string& text) {
     else if (v == "Pyramid") g.variant_ = Variant::Pyramid;
     else if (v == "TriPeaks") g.variant_ = Variant::TriPeaks;
     else if (v == "Golf") g.variant_ = Variant::Golf;
+    else if (v == "Yukon") g.variant_ = Variant::Yukon;
+    else if (v == "Scorpion") g.variant_ = Variant::Scorpion;
+    else if (v == "FortyThieves") g.variant_ = Variant::FortyThieves;
     else throw std::runtime_error("invalid save: variant");
     g.seed_ = j.at("seed").get<uint32_t>();
     g.drawCount_ = j.at("drawCount").get<int>() == 1 ? 1 : 3;
