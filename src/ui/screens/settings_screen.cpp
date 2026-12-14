@@ -58,7 +58,7 @@ void SettingsScreen::layout() {
         add("Tapping a card", {"Select, then place", "Move straight away"}, s.oneTapMoves ? 1 : 0,
             [](core::Settings& c, int i) { c.oneTapMoves = i == 1; });
     const auto every = s.screenRefreshInterval;
-    add("Full screen refresh every", {"5", "10", "25", "Never"},
+    add("Full screen refresh after", {"5 taps", "10 taps", "25 taps", "Never"},
         every == ScreenRefreshInterval::Every5    ? 0
         : every == ScreenRefreshInterval::Every10 ? 1
         : every == ScreenRefreshInterval::Every25 ? 2

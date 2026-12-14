@@ -36,6 +36,8 @@ public:
     ui::Screen* top() { return stack_.empty() ? nullptr : stack_.back().get(); }
     bool exitRequested() const { return exitRequested_; }
     bool consumeNavDirty() { bool v = navDirty_; navDirty_ = false; return v; }
+    // A new game has been started since the last call (its first picture gets a clean refresh).
+    bool consumeNewGame() { bool v = newGame_; newGame_ = false; return v; }
     // Screens replaced during a tap are kept alive until the tap has finished.
     void releaseRetired() { retired_.clear(); }
 
@@ -50,7 +52,7 @@ private:
     bool haveGame_ = false;
     core::Settings settings_;
     std::vector<std::unique_ptr<ui::Screen>> stack_, retired_;
-    bool navDirty_ = false, exitRequested_ = false;
+    bool navDirty_ = false, exitRequested_ = false, newGame_ = false;
 };
 
 }  // namespace solitaire

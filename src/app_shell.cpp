@@ -49,6 +49,7 @@ void AppShell::saveGame() {
 }
 
 void AppShell::startNewGame(core::Variant v) {
+    newGame_ = true;
     auto seed = static_cast<uint32_t>(
         std::chrono::system_clock::now().time_since_epoch().count() ^
         std::chrono::steady_clock::now().time_since_epoch().count());

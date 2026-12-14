@@ -144,7 +144,10 @@ Spider and Spiderette runs can mix suits; whether FreeCell builds by suit (Baker
 foundations by itself; whether King and Ace are next to each other in TriPeaks and in Golf (each its own setting); and, for every game, red suits in colour or as outlines (black and white), tap mode
 (*Select, then place*, or *Move straight away*: one tap sends a card to its best place; not in
 TriPeaks or Golf, where a tap always plays the card), and how
-often the screen does a full clearing refresh. **Rules of …** at the bottom explains the rules of
+often the screen does a full clearing refresh: after 5, 10 or 25 taps that change the screen
+(picking up a card, moving it, turning the stock), or never. The clock, battery and brightness
+updates on the status line don't count. A new game always starts with a full refresh that flashes
+the screen to white first, to clear the game list. **Rules of …** at the bottom explains the rules of
 the game you're playing.
 
 While the game runs, Kobo's reader is paused. Your game is saved, and there are three ways back to

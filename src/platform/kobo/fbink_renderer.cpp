@@ -143,6 +143,19 @@ void FbinkRenderer::flushFull() {
     pushRegion({0, 0, canvas_.width(), canvas_.height()}, true);
 }
 
+void FbinkRenderer::flushStatus(Rect r) { pushRegion(r, false); }  // not counted
+
+void FbinkRenderer::flushClean() {
+    // White, flashing, and wait for it to finish so the two updates aren't merged; then the
+    // picture, flashing.
+    FBInkConfig cfg = baseConfig();
+    cfg.is_flashing = true;
+    cfg.wfm_mode = WFM_GC16;
+    cfg.bg_color = BG_WHITE;
+    if (fbink_cls(fbfd_, &cfg, nullptr, false) == EXIT_SUCCESS) fbink_wait_for_complete(fbfd_, LAST_MARKER);
+    flushFull();
+}
+
 void FbinkRenderer::setGhostingInterval(int n) {
     ghostingPartials_ = n > 0 ? n : INT_MAX;
 }

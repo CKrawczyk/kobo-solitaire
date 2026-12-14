@@ -80,6 +80,12 @@ public:
     // partials) lives in the device backend, not in UI code.
     virtual void flushPartial(Rect r) = 0;
     virtual void flushFull() = 0;
+    // A partial refresh of the status line (clock, battery, brightness): small and frequent, so
+    // it doesn't count towards the full refresh that clears ghosting (setGhostingInterval).
+    virtual void flushStatus(Rect r) { flushPartial(r); }
+    // The cleanest refresh, for the start of a new game: the screen flashed to white first, then
+    // the picture with a second flash, clearing the last trace of what was there before.
+    virtual void flushClean() { flushFull(); }
 
     // User-tunable ghosting policy (Settings screen): n <= 0 disables
     // auto-promotion. No-op on backends without a ghosting concept (e.g.

@@ -31,6 +31,8 @@ public:
     int rotation() const { return rotation_; }
     void flushPartial(Rect r) override;
     void flushFull() override;
+    void flushStatus(Rect r) override;
+    void flushClean() override;
     void setGhostingInterval(int n) override;
 
 private:

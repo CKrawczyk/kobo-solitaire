@@ -206,7 +206,7 @@ int Page::drawHeader(const std::string& title, const std::string& subtitle) {
 void Page::onTick(uint32_t) {
     if (statusKey(app_.battery(), {}) == shownStatus_) return;
     draw();
-    app_.renderer().flushPartial({0, 0, app_.renderer().info().width, statusLineHeight(app_.theme())});
+    app_.renderer().flushStatus({0, 0, app_.renderer().info().width, statusLineHeight(app_.theme())});
 }
 
 }  // namespace solitaire::ui

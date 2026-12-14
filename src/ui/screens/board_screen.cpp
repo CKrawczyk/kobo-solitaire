@@ -65,7 +65,7 @@ void BoardScreen::drawStatus(Renderer& r, const Theme& t) {
 void BoardScreen::onTick(uint32_t) {
     if (statusText() == shownStatus_) return;
     draw();
-    app_.renderer().flushPartial(statusArea());
+    app_.renderer().flushStatus(statusArea());
 }
 
 Rect BoardScreen::barArea() const {

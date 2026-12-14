@@ -141,7 +141,7 @@ int main(int argc, char** argv) {
         st.sizePx = t.smallPx;
         st.shade = solitaire::Gray::Black;
         renderer.drawText(lightBox, "Brightness: " + std::to_string(p) + "%", st);
-        renderer.flushPartial(lightBox);
+        renderer.flushStatus(lightBox);
         lightShownUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(1500);
     };
 #endif
@@ -181,7 +181,7 @@ int main(int argc, char** argv) {
                                   lightShownUntil - std::chrono::steady_clock::now()).count();
             if (left <= 0) {
                 app.top()->draw();
-                renderer.flushPartial(lightBox);
+                renderer.flushStatus(lightBox);
                 lightBox = {};
             } else {
                 waitMs = std::min(waitMs, static_cast<int>(left) + 20);
@@ -260,7 +260,8 @@ int main(int argc, char** argv) {
         if (redraw) {
             if (!app.top()) break;
             app.top()->draw();
-            renderer.flushFull();  // screen change: clean full refresh
+            if (app.consumeNewGame()) renderer.flushClean();  // clear every trace of the game list
+            else renderer.flushFull();  // screen change: clean full refresh
         }
     }
 
