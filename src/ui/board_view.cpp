@@ -432,7 +432,6 @@ void BoardView::drawSelection(Renderer& r, const Theme& t, Rect b) const {
 
 void BoardView::draw(Renderer& r, const Theme& t, const Game& game,
                      std::optional<BoardHit> selection) const {
-    const bool klondike = core::isKlondikeFamily(game.variant());
     const bool pyramid = game.variant() == core::Variant::Pyramid;
     const bool places = core::usesPlaces(game.variant());
     const bool waste = core::dealsToWaste(game.variant()) || places || core::playsToWaste(game.variant());
@@ -524,7 +523,9 @@ void BoardView::draw(Renderer& r, const Theme& t, const Game& game,
         PileRef p{PileKind::Tableau, c};
         const auto& cards = game.pile(p);
         if (cards.empty()) {
-            drawSlot(r, t, {tableauX(game, c), tableauTop(game), g_.cardW, g_.cardH}, klondike ? "K" : "");
+            // "K" where only a King may go (Klondike, Double Klondike, Yukon, Scorpion).
+            drawSlot(r, t, {tableauX(game, c), tableauTop(game), g_.cardW, g_.cardH},
+                     core::kingsOnEmpty(game.variant()) ? "K" : "");
             continue;
         }
         for (int i = 0; i < static_cast<int>(cards.size()); ++i) {

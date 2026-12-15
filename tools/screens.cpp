@@ -337,6 +337,19 @@ int shots(const std::string& out, const std::string& assets) {
     app.showBoard();
     rig.settle();
     rig.shot(out, "28-scorpion-dealt");
+    {  // Yukon and Scorpion with an empty column: the "K" hint (only a King may go there)
+        core::Layout l;
+        l.tableau[0] = {{13, core::Suit::Hearts, true}, {12, core::Suit::Hearts, true}};
+        l.tableau[2] = {{5, core::Suit::Clubs, true}};
+        app.game() = core::Game::withLayout(core::Variant::Scorpion, l, 1);
+        app.showBoard();
+        rig.settle();
+        rig.shot(out, "28b-scorpion-empty-columns");
+        app.game() = core::Game::withLayout(core::Variant::Yukon, l, 1);
+        app.showBoard();
+        rig.settle();
+        rig.shot(out, "27b-yukon-empty-columns");
+    }
     app.game() = core::Game::newFortyThieves(5);
     app.showBoard();
     rig.settle();
