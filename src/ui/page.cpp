@@ -5,6 +5,7 @@
 #include <ctime>
 
 #include "ui/app.h"
+#include "ui/icons.h"
 
 namespace solitaire::ui {
 
@@ -30,8 +31,15 @@ std::string statusKey(BatteryStatus battery, const std::vector<std::string>& cen
     return clockText() + "|" + (centre.empty() ? "" : centre.front()) + "|" + batteryText(battery);
 }
 
+Rect turnButtonRect(const Theme& t, int width) {
+    const int w = t.mm(11);
+    return {width - w, 0, w, t.statusH};
+}
+
+bool showTurnButton(App& app) { return app.settings().turnScreen == core::Settings::TurnScreen::Button; }
+
 void drawStatusLine(Renderer& r, const Theme& t, int width, BatteryStatus b,
-                    const std::vector<std::string>& centre) {
+                    const std::vector<std::string>& centre, bool turnButton) {
     const Rect line{0, 0, width, t.statusH};
     r.fillRect({0, 0, width, statusLineHeight(t)}, Gray::White);
     TextStyle st;
@@ -44,12 +52,21 @@ void drawStatusLine(Renderer& r, const Theme& t, int width, BatteryStatus b,
     // A rule under the line, as in Kobo's books.
     r.fillRect({0, t.statusH, width, t.thinLine}, Gray::Black);
 
-    int batteryX = width - t.pad;  // left edge of the battery and its percentage
+    int right = width - t.pad;  // right edge of the battery
+    if (turnButton) {
+        // A half-turn arrow at the end of the line; the battery moves along to make room.
+        const Rect b2 = turnButtonRect(t, width);
+        const int size = line.h * 70 / 100;
+        drawIcon(r, Icon::Turn, {b2.x + (b2.w - size) / 2 + t.pad / 4, line.y + (line.h - size) / 2, size, size},
+                 static_cast<float>(t.mm(0.35)), Gray::Black);
+        right = b2.x;
+    }
+    int batteryX = right;  // left edge of the battery and its percentage
     const std::string battery = batteryText(b);
     if (!battery.empty()) {
         // A small battery: outline, tip, and a fill for the level; the percentage to its left.
         const int ih = line.h * 45 / 100, iw = ih * 2, tip = std::max(2, ih / 5);
-        const int ix = width - t.pad - iw - tip, iy = line.y + (line.h - ih) / 2;
+        const int ix = right - iw - tip, iy = line.y + (line.h - ih) / 2;
         const int stroke = std::max(2, t.thinLine);
         r.fillRect({ix, iy, iw, ih}, Gray::Black);
         r.fillRect({ix + stroke, iy + stroke, iw - 2 * stroke, ih - 2 * stroke}, Gray::White);
@@ -168,6 +185,8 @@ void Choice::draw(Renderer& r, const Theme& t) const {
     st.bold = chosen;
     st.align = TextStyle::Align::Left;
     const int x = static_cast<int>(cx) + radius + t.mm(2);
+    const int room = rect.x + rect.w - x - t.mm(1);
+    while (st.sizePx > t.textPx * 3 / 4 && r.textWidth(label, st) > room) --st.sizePx;  // a long label
     r.drawText({x, rect.y, rect.x + rect.w - x, rect.h}, label, st);
 }
 
@@ -183,7 +202,7 @@ int Page::drawHeader(const std::string& title, const std::string& subtitle) {
     const Theme& t = app_.theme();
     const DisplayInfo d = r.info();
     r.fillRect({0, 0, d.width, d.height}, Gray::White);
-    drawStatusLine(r, t, d.width, app_.battery(), {});
+    drawStatusLine(r, t, d.width, app_.battery(), {}, showTurnButton(app_));
     shownStatus_ = statusKey(app_.battery(), {});
 
     int y = statusLineHeight(t) + t.mm(4);

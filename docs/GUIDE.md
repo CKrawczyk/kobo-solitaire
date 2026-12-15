@@ -115,13 +115,25 @@ onto the waste, once only; the number on it shows how many cards are left.
 - **Exit** closes the game. It is saved after every move and reopens where you left off; with no
   saved game (the first time, or after a win), it opens a new Klondike game.
 
-**Turning the reader:** the game turns with the reader, like Kobo's own screens, using the
-reader's tilt sensor (Libra Colour, and other models with one): portrait either way up, and
-TriPeaks in landscape either way round. Other sideways turns are ignored. It starts the way Kobo's reader was showing its screen, and takes the
-way you're holding it then as upright. On the Libra Colour the sensor (kx122) is idle while Kobo's
-reader is paused, so the game switches it on through sysfs (`enable`), reads its tilt (`xyz`) four
-times a second, and puts the switch back when it exits. `SOLITAIRE_GYRO=0` in `start.sh` turns
-this off.
+**Turning the screen** (Settings › Screen and power › **Turn the screen**):
+
+- **Button** (the default): a half-turn arrow at the right-hand end of the status line. Tap it to
+  turn the screen half a turn: portrait upside down and back, TriPeaks from one sideways position to
+  the other. The tilt sensor stays off.
+- **Tilting**: the game turns with the reader, like Kobo's own screens, using the reader's tilt
+  sensor (Libra Colour, and other models with one): portrait either way up, and TriPeaks in
+  landscape either way round. Other sideways turns are ignored. On the Libra Colour the sensor
+  (kx122) is idle while Kobo's reader is paused, so the game switches it on through sysfs
+  (`enable`), reads its tilt (`xyz`) four times a second while you're using the game and once a
+  second after 30 seconds without a touch, and puts the switch back when it exits.
+  `SOLITAIRE_GYRO=0` in `start.sh` keeps it off whatever the setting.
+- **Never**: no button and no sensor.
+
+Either way the game starts the way Kobo's reader was showing its screen. The sensor costs battery:
+on the Libra Colour, a game left idle drew about 35 mA with it running and about 15 mA without
+(measured with the power test below), because it interrupts the processor about 50 times a second
+(and its readings about 550 more), keeping it out of its deepest idle state. Slowing its sampling
+(`delay`) made no difference, so **Button** is the default.
 
 **Screen layout:** a status line along the top, with the time (as Kobo's bar shows it, e.g.
 7:34 AM) on the left, the battery on the right and, in the middle, the game, its draw mode or suits
@@ -143,12 +155,28 @@ Klondike, Double Klondike and Demon games; the number of suits for new Spider ga
 Spider and Spiderette runs can mix suits; whether FreeCell builds by suit (Baker's Game) and sends cards to the
 foundations by itself; whether King and Ace are next to each other in TriPeaks and in Golf (each its own setting); and, for every game, red suits in colour or as outlines (black and white), tap mode
 (*Select, then place*, or *Move straight away*: one tap sends a card to its best place; not in
-TriPeaks or Golf, where a tap always plays the card), and how
-often the screen does a full clearing refresh: after 5, 10 or 25 taps that change the screen
-(picking up a card, moving it, turning the stock), or never. The clock, battery and brightness
-updates on the status line don't count. A new game always starts with a full refresh that flashes
-the screen to white first, to clear the game list. **Rules of …** at the bottom explains the rules of
-the game you're playing.
+TriPeaks or Golf, where a tap always plays the card), . Two rows at the bottom open more pages:
+
+- **Screen and power** (for every game): how often the screen does a full clearing refresh
+  (after 5, 10 or 25 taps that change the screen: picking up a card, moving it, turning the stock;
+  or never; the clock, battery and brightness updates on the status line don't count); how the
+  screen turns (with the button, by tilting the reader, or never; see above); and how long the game may be left alone before it saves and
+  gives the reader back (2, 5 or 10 minutes, or never), so the Kobo can go to sleep.
+- **Rules of …** explains the rules of the game you're playing.
+
+A new game always starts with a full refresh that flashes the screen to white first, to clear the
+game list.
+
+**Battery:** while the game runs, Kobo's own power saving is paused along with its reader, so the
+game keeps its wake-ups few: it checks the power button and sleep cover (and the tilt sensor, if
+it's in use) four times a second while you're playing, and once a second after 30 seconds without
+a touch. Exiting when left alone (above) hands the reader back so it can sleep.
+
+**Power test:** `SOLITAIRE_POWER_TEST=1` in `start.sh` makes a game left alone for 30 minutes log,
+every 30 seconds, what wakes the processor (interrupts per second from the tilt sensor, touch panel,
+timers, Wi-Fi), how much of the time it spends in its deepest idle state, and the battery's current
+draw, to `power-log.csv` next to `start.sh`. It runs with the tilt sensor as usual, then sampling
+slowly, then off, for `SOLITAIRE_POWER_TEST_MIN` minutes each (default 10).
 
 While the game runs, Kobo's reader is paused. Your game is saved, and there are three ways back to
 the reader:
@@ -159,14 +187,15 @@ the reader:
   and the reader then acts on the press itself once the game has closed;
 - **close the sleep cover**: the same as the power button. The game reads the cover's state from
   Kobo's key device (code 59, or 35 on older models), which still works while the reader holds it;
-- or don't touch the screen for 5 minutes, and the game exits by itself.
+- or leave it alone for 5 minutes (or as set in Settings › Screen and power), and the game exits
+  by itself.
 
 Kobo's reader can't see taps in the game, but its "go to sleep after" timer keeps counting. So after
 a game longer than that setting, it would go to sleep the moment it resumed. To avoid that, leaving
 with **Exit** after a game of a minute or more queues one press of each page-turn button (forward,
 then back) for the reader to see when it resumes: nothing happens on the home screen, and in a book
 they cancel out. (Not after the power button or sleep cover, which should send it to sleep, nor
-after the 5-minute idle exit.) `SOLITAIRE_KEEP_AWAKE=0` in `start.sh` turns this off.
+after the idle exit.) `SOLITAIRE_KEEP_AWAKE=0` in `start.sh` turns this off.
 
 ## Options in start.sh
 
@@ -179,7 +208,7 @@ out) unless noted:
 | `SOLITAIRE_GYRO=0` | Don't follow the tilt sensor; keep the orientation the game started in |
 | `SOLITAIRE_LANDSCAPE_SWAP=1` | Turn TriPeaks' two landscape directions round (for other models) |
 | `SOLITAIRE_KEEP_AWAKE=0` | Don't press the page buttons on Exit (see above) |
-| `SOLITAIRE_IDLE_EXIT_SEC=N` | Exit after N seconds without a tap (default 300; 0 = never) |
+| `SOLITAIRE_IDLE_EXIT_SEC=N` | Exit after N seconds without a tap (0 = never); overrides the *Exit when left alone for* setting |
 | `SOLITAIRE_TOUCH_SWAP_XY`, `_MIRROR_X`, `_MIRROR_Y` | Override the touch panel orientation |
 
 ## Install details

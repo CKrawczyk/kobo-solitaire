@@ -886,6 +886,18 @@ TEST_CASE("tripeaks: King and Ace can be set not to be next to each other") {
     s = Settings::fromJson(s.toJson());
     CHECK(!s.golfWrap);
     CHECK(s.triPeaksWrap);
+
+    // Screen and power settings: saved and read back; an unknown idle time falls back to 5.
+    CHECK(s.turnScreen == Settings::TurnScreen::Button);
+    CHECK(s.idleExitMinutes == 5);
+    s.turnScreen = Settings::TurnScreen::WithReader;
+    s.idleExitMinutes = 0;
+    s = Settings::fromJson(s.toJson());
+    CHECK(s.turnScreen == Settings::TurnScreen::WithReader);
+    CHECK(s.idleExitMinutes == 0);
+    s.idleExitMinutes = 7;
+    s = Settings::fromJson(s.toJson());
+    CHECK(s.idleExitMinutes == 5);
 }
 
 TEST_CASE("tripeaks: clearing the peaks wins") {

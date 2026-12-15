@@ -19,6 +19,11 @@ public:
     int spiderSuits = 4;   // suits in new Spider games: 1, 2 or 4
     bool freeCellAutoPlay = false;  // FreeCell: cards nothing could need go up by themselves
     bool bakersGame = false;        // FreeCell: build down in the same suit (Baker's Game)
+    // How the screen is turned round: with the reader (tilt sensor on), with a button in the
+    // status line (sensor off: saves power), or not at all.
+    enum class TurnScreen { WithReader, Button, Never };
+    TurnScreen turnScreen = TurnScreen::Button;
+    int idleExitMinutes = 5;        // save and give the reader back after this long untouched; 0: never
     bool spiderMixedRuns = true;    // Spiderette / Spider: any descending run moves, whatever its suits
     bool golfWrap = true;           // Golf: King and Ace count as next to each other
     bool triPeaksWrap = true;       // TriPeaks: the same

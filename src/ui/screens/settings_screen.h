@@ -6,11 +6,13 @@
 
 namespace solitaire::ui {
 
-// Settings for the game being played: the shared ones (red suits, tapping, refreshes) plus the
-// draw mode for Klondike or the number of suits for Spider (both apply to new games).
+// Settings for the game being played: its own (draw mode, suits, ...) and the shared red suits and
+// tapping, with rows for "Screen and power" and the rules. With `screenAndPower`, the page that
+// row opens instead: full refreshes, following the tilt sensor, exiting when idle (every game).
 class SettingsScreen : public Page {
 public:
-    SettingsScreen(App& app, core::Variant game) : Page(app), game_(game) {}
+    SettingsScreen(App& app, core::Variant game, bool screenAndPower = false)
+        : Page(app), game_(game), power_(screenAndPower) {}
     void draw() override;
     void onTap(Tap tap) override;
 
@@ -26,9 +28,10 @@ private:
     void layout();
 
     std::vector<Section> sections_;
-    ListRow rules_{};
+    ListRow rules_{}, powerRow_{};
     TextButton back_{};
     core::Variant game_;
+    bool power_ = false;
 };
 
 }  // namespace solitaire::ui

@@ -5,7 +5,7 @@
 
 namespace solitaire::ui {
 
-enum class Icon { Exit, New, Undo, DrawOne, Finish, Settings };
+enum class Icon { Exit, New, Undo, DrawOne, Finish, Settings, Turn };
 
 // Draws `icon` centred in `box` (scaled to the box's smaller side), lines `strokePx` wide.
 void drawIcon(Renderer& r, Icon icon, Rect box, float strokePx, Gray shade);

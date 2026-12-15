@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <optional>
 #include <string>
 #include <variant>
@@ -12,6 +13,7 @@
 #include "platform/log.h"
 #include "app_shell.h"
 #include "persist/paths.h"
+#include "ui/page.h"
 #include "ui/theme.h"
 
 #if defined(SOLITAIRE_BACKEND_SDL)
@@ -22,6 +24,7 @@
 #include "platform/kobo/fbink_renderer.h"
 #include "platform/kobo/frontlight.h"
 #include "platform/kobo/nickel_nudge.h"
+#include "platform/kobo/power_probe.h"
 #endif
 
 namespace {
@@ -154,20 +157,57 @@ int main(int argc, char** argv) {
 
 #if defined(SOLITAIRE_BACKEND_FBINK)
     // Nickel is paused while we run (start.sh), so it can't run its own sleep timer. Give control
-    // back after a stretch with no taps (the game is saved). Override with SOLITAIRE_IDLE_EXIT_SEC;
-    // 0 disables.
-    int64_t idleExitMs = 300000;  // 5 min
+    // back after a stretch with no taps (the game is saved): the "Exit when idle" setting, or
+    // SOLITAIRE_IDLE_EXIT_SEC if set (0 disables), which wins.
+    int64_t idleExitOverrideMs = -1;
     if (const char* v = std::getenv("SOLITAIRE_IDLE_EXIT_SEC"); v && *v) {
         int sec = std::atoi(v);
-        idleExitMs = sec > 0 ? static_cast<int64_t>(sec) * 1000 : 0;
+        idleExitOverrideMs = sec > 0 ? static_cast<int64_t>(sec) * 1000 : 0;
     }
+    auto idleExitMs = [&]() -> int64_t {
+        if (idleExitOverrideMs >= 0) return idleExitOverrideMs;
+        return static_cast<int64_t>(app.settings().idleExitMinutes) * 60000;
+    };
 #else
-    int64_t idleExitMs = 0;
+    auto idleExitMs = []() -> int64_t { return 0; };
 #endif
     auto lastWall = std::chrono::system_clock::now();
     auto lastTap = std::chrono::steady_clock::now();
     const auto started = std::chrono::steady_clock::now();
     bool idleExited = false;
+
+#if defined(SOLITAIRE_BACKEND_FBINK)
+    // Power test (SOLITAIRE_POWER_TEST=1 in start.sh): logs to power-log.csv every 30 seconds while
+    // stepping through three phases of SOLITAIRE_POWER_TEST_MIN minutes each (default 10): the tilt
+    // sensor at its usual sampling interval, at a slow one, and switched off. No idle exit meanwhile.
+    std::unique_ptr<solitaire::PowerProbe> probe;
+    long normalDelay = -1, slowDelay = -1;
+    int testPhase = -1;
+    int64_t phaseMs = 10 * 60000;
+    const auto testStart = std::chrono::steady_clock::now();
+    auto nextLog = testStart;
+    if (const char* v = std::getenv("SOLITAIRE_POWER_TEST"); v && *v == '1') {
+        if (const char* m = std::getenv("SOLITAIRE_POWER_TEST_MIN"); m && std::atoi(m) > 0)
+            phaseMs = static_cast<int64_t>(std::atoi(m)) * 60000;
+        probe = std::make_unique<solitaire::PowerProbe>(paths.dataDir + "/power-log.csv");
+        probe->setSensorDir(touch.sensorDir());
+        normalDelay = touch.sensorDelay();
+        // One sample a second, in the driver's units (nanoseconds if the usual value is that big).
+        slowDelay = normalDelay >= 1000000 ? 1000000000L : 1000;
+        idleExitOverrideMs = 0;
+        if (solitaire::verbose())
+            std::fprintf(stderr, "power test: sensor delay %ld, slow %ld, %lld min a phase\n", normalDelay,
+                         slowDelay, static_cast<long long>(phaseMs / 60000));
+    }
+    // The tilt sensor runs only when the screen is to turn with the reader (it costs power).
+    auto followSensor = [&]() {
+        return app.settings().turnScreen == solitaire::core::Settings::TurnScreen::WithReader;
+    };
+    auto phaseName = [&](int p) {
+        return p == 0 ? std::string("tilt normal") : p == 1 ? std::string("tilt slow")
+             : p == 2 ? std::string("tilt off") : std::string("finished");
+    };
+#endif
 
     while (!app.exitRequested() && !g_signalled && !sdlQuit && app.top()) {
         // Wake by the next minute so the status line's clock turns over on time.
@@ -186,6 +226,35 @@ int main(int argc, char** argv) {
             } else {
                 waitMs = std::min(waitMs, static_cast<int>(left) + 20);
             }
+        }
+#endif
+#if defined(SOLITAIRE_BACKEND_FBINK)
+        if (probe) {
+            const auto nowT = std::chrono::steady_clock::now();
+            const int64_t inMs = std::chrono::duration_cast<std::chrono::milliseconds>(nowT - testStart).count();
+            const int p = static_cast<int>(std::min<int64_t>(inMs / phaseMs, 3));
+            if (p != testPhase) {
+                testPhase = p;
+                if (p == 0 || p == 3) {
+                    touch.setTiltEnabled(p == 0 || followSensor());
+                    if (normalDelay > 0) touch.setSensorDelay(normalDelay);
+                } else if (p == 1) {
+                    touch.setSensorDelay(slowDelay);
+                } else {
+                    touch.setTiltEnabled(false);
+                }
+                if (solitaire::verbose()) std::fprintf(stderr, "power test: %s\n", phaseName(p).c_str());
+            }
+            if (nowT >= nextLog) {
+                const int64_t idleS = std::chrono::duration_cast<std::chrono::seconds>(nowT - touch.lastActivity()).count();
+                probe->sample(phaseName(testPhase), "idle " + std::to_string(idleS) + "s");
+                nextLog += std::chrono::seconds(30);
+            }
+            const auto toLog = std::chrono::duration_cast<std::chrono::milliseconds>(nextLog - nowT).count();
+            waitMs = std::max(1, std::min(waitMs, static_cast<int>(toLog) + 5));
+            if (testPhase == 3) touch.setTiltEnabled(followSensor());
+        } else {
+            touch.setTiltEnabled(followSensor());  // the setting may have just changed
         }
 #endif
         auto event = touch.waitForEvent(waitMs);
@@ -222,6 +291,19 @@ int main(int argc, char** argv) {
 
         if (tap) {
             lastTap = now;
+#if defined(SOLITAIRE_BACKEND_FBINK)
+            // The turn button at the end of the status line (Settings › Screen and power › Turn the
+            // screen: With a button): half a turn, whatever screen is showing.
+            if (solitaire::ui::showTurnButton(app) &&
+                solitaire::ui::turnButtonRect(theme, renderer.info().width).contains({tap->x, tap->y})) {
+                (renderer.rotation() & 1 ? landscapePose : portraitPose) ^= 2;
+                if (applyRotation()) {
+                    app.top()->draw();
+                    renderer.flushFull();
+                }
+                continue;
+            }
+#endif
             app.top()->onTap(*tap);
             app.releaseRetired();
         } else if (event) {
@@ -246,7 +328,7 @@ int main(int argc, char** argv) {
             if (touch.lastActivity() > lastTap) lastTap = touch.lastActivity();
 #endif
             int64_t idleMs = std::chrono::duration_cast<std::chrono::milliseconds>(now - lastTap).count();
-            if (idleExitMs > 0 && idleMs >= idleExitMs) {
+            if (idleExitMs() > 0 && idleMs >= idleExitMs()) {
                 if (solitaire::verbose()) std::fprintf(stderr, "idle-exit after %lld ms\n", static_cast<long long>(idleMs));
                 idleExited = true;
                 app.requestExit();

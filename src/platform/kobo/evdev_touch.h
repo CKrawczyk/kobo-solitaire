@@ -46,10 +46,21 @@ public:
     std::optional<int> takePoseChange();
     // How the game started (as Kobo's reader was showing its screen), for the tilt sensor's sense.
     void setStartedUpsideDown(bool upsideDown);
+    // Whether to follow the tilt sensor at all. Off: it isn't read, and if the game switched it
+    // on, it's switched off again (saves a little power). Cheap to call when nothing changes.
+    void setTiltEnabled(bool on);
+    // The tilt sensor's sysfs directory ("" if none), and its sampling interval ("delay", in the
+    // driver's units), for the power test. The original interval is put back on exit.
+    const std::string& sensorDir() const { return gyroSysfs_; }
+    long sensorDelay() const;
+    bool setSensorDelay(long value);
     // Map taps for a picture shown at rotation `r` (see region_copy.h) on the panel.
     void setRotation(int r) { rotation_ = r & 3; }
 
 private:
+    // How long after the last touch (or turn) the checks stay frequent (see waitForEvent).
+    static constexpr int kBusySeconds = 30;
+
     // One tracked contact slot (MT-B ABS_MT_SLOT index, or 0 for the type-A/BTN_TOUCH fallback).
     struct Slot {
         int trackingId = -1;  // -1 == not currently down
@@ -82,6 +93,8 @@ private:
     int gyroLogged_ = 0;
     std::string gyroSysfs_;        // e.g. /sys/class/input/event2/device/
     bool restoreEnable_ = false;   // we switched the sensor on; switch it off again on exit
+    bool tiltOn_ = true;           // setTiltEnabled
+    long originalDelay_ = -1;      // setSensorDelay changed it from this; put back on exit
     int sysfsLogged_ = 0;  // SOLITAIRE_GYRO_SWAP=1: the two portrait codes the other way round
     std::vector<int> keyFds_;  // input devices that report KEY_POWER (not grabbed)
     bool powerPressed_ = false;

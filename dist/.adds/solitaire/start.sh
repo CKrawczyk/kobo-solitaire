@@ -23,7 +23,12 @@ cd /mnt/onboard/.adds/solitaire || exit 1
 # reader to see when it resumes, so it doesn't go straight to sleep. To stop that:
 # export SOLITAIRE_KEEP_AWAKE=0
 # Pressing the power button always saves the game and exits, whatever these settings are.
-# export SOLITAIRE_IDLE_EXIT_SEC=300   # auto-exit after N seconds idle, 0 disables
+# export SOLITAIRE_IDLE_EXIT_SEC=300   # auto-exit after N seconds idle, 0 disables (overrides the setting)
+# Power test: leave a game alone for 30 minutes and it logs, every 30 seconds, what wakes the
+# processor and the battery's current draw to power-log.csv (next to this file), with the tilt
+# sensor sampling as usual, then slowly, then off (10 minutes each; no idle exit meanwhile).
+# export SOLITAIRE_POWER_TEST=1
+# export SOLITAIRE_POWER_TEST_MIN=10
 
 # Nickel keeps running in the background otherwise (we only take over touch
 # input, not the screen): it periodically repaints its own UI (e.g. the
@@ -32,7 +37,7 @@ cd /mnt/onboard/.adds/solitaire || exit 1
 # snapshots the framebuffer at startup and restores it right before exiting,
 # so the screen Nickel left behind is back in place by the time it resumes.
 # NOTE: while frozen, Nickel can't react to the power button or its own
-# inactivity timer, so the app auto-exits after 5 min idle (see above) to
+# inactivity timer, so the app auto-exits when idle (5 min unless changed in Settings) to
 # hand control back before anything forces a hard power-off.
 #
 # Since FW 4.28 Kobo also runs "sickel", a watchdog that powers the device

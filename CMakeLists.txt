@@ -69,6 +69,7 @@ elseif(SOLITAIRE_BACKEND STREQUAL "fbink")
     src/platform/kobo/evdev_touch.cpp
     src/platform/kobo/nickel_nudge.cpp
     src/platform/kobo/frontlight.cpp
+    src/platform/kobo/power_probe.cpp
     src/platform/kobo/power_irq.cpp
   )
   target_compile_definitions(solitaire PRIVATE SOLITAIRE_BACKEND_FBINK)

@@ -11,6 +11,8 @@
 #include "ui/screens/screen.h"
 #include "ui/theme.h"
 
+namespace solitaire::ui { class App; }
+
 namespace solitaire::ui {
 
 // "7:34 AM", as Kobo's own status bar shows it.
@@ -19,7 +21,12 @@ std::string clockText();
 // The status line across the top of the screen: clock left, battery right and, in the middle, the
 // first of `centre` that fits between them (longest first; may be empty).
 void drawStatusLine(Renderer& r, const Theme& t, int width, BatteryStatus battery,
-                    const std::vector<std::string>& centre);
+                    const std::vector<std::string>& centre, bool turnButton = false);
+// The turn-the-screen button at the right-hand end of the status line (when shown): tapping it
+// turns the picture half a turn. The whole height of the line, so it's easy to hit.
+Rect turnButtonRect(const Theme& t, int width);
+// Whether the settings ask for that button.
+bool showTurnButton(App& app);
 // Height of the status line and its rule (what to refresh when it changes).
 inline int statusLineHeight(const Theme& t) { return t.statusH + t.thinLine; }
 // What the status line shows now, as one string (redraw when it changes).

@@ -59,7 +59,7 @@ std::string BoardScreen::statusText() { return statusKey(app_.battery(), gameTex
 
 void BoardScreen::drawStatus(Renderer& r, const Theme& t) {
     shownStatus_ = statusText();
-    drawStatusLine(r, t, view_.geometry().width, app_.battery(), gameTexts());
+    drawStatusLine(r, t, view_.geometry().width, app_.battery(), gameTexts(), showTurnButton(app_));
 }
 
 void BoardScreen::onTick(uint32_t) {

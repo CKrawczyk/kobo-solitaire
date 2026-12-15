@@ -214,6 +214,32 @@ void EvdevTouch::sampleSysfs() {
     if (found == 3) orientationFromAxes(v[0], v[1], v[2]);
 }
 
+void EvdevTouch::setTiltEnabled(bool on) {
+    if (on == tiltOn_) return;
+    tiltOn_ = on;
+    if (gyroSysfs_.empty()) return;
+    if (!on && restoreEnable_) {  // we switched it on: off again
+        writeSysfs("enable", "0");
+        restoreEnable_ = false;
+    } else if (on) {
+        const std::string en = readSysfs("enable");
+        if (!en.empty() && en[0] == '0' && writeSysfs("enable", "1")) restoreEnable_ = true;
+    }
+    if (solitaire::verbose()) std::fprintf(stderr, "tilt sensor: %s\n", on ? "followed" : "ignored");
+}
+
+long EvdevTouch::sensorDelay() const {
+    const std::string d = readSysfs("delay");
+    return d.empty() || !std::isdigit(static_cast<unsigned char>(d[0])) ? -1 : std::atol(d.c_str());
+}
+
+bool EvdevTouch::setSensorDelay(long value) {
+    if (gyroSysfs_.empty()) return false;
+    if (originalDelay_ < 0) originalDelay_ = sensorDelay();
+    const std::string v = std::to_string(value);
+    return writeSysfs("delay", v.c_str());
+}
+
 void EvdevTouch::setStartedUpsideDown(bool upsideDown) {
     tilt_ = TiltTracker(upsideDown, envFlag("SOLITAIRE_LANDSCAPE_SWAP"));
 }
@@ -226,6 +252,7 @@ void EvdevTouch::orientationFromAxes(int x, int y, int z) {
 }
 
 void EvdevTouch::sampleAxes() {
+    if (!tiltOn_) return;
     sampleSysfs();
     if (gyroFd_ < 0 || !gyroAbs_) return;
     input_absinfo a[3]{};
@@ -244,7 +271,7 @@ void EvdevTouch::drainGyro() {
                 ++gyroLogged_;
                 std::fprintf(stderr, "tilt sensor event: type=%d code=%d value=%d\n", e.type, e.code, e.value);
             }
-            if (e.type != EV_MSC || e.code != MSC_RAW) continue;
+            if (!tiltOn_ || e.type != EV_MSC || e.code != MSC_RAW) continue;
             if (e.value != kGsensorPortraitDown && e.value != kGsensorPortraitUp) continue;  // landscape, flat
             const bool upsideDown = (e.value == kGsensorPortraitDown) != gyroSwap_;
             poseChange_ = upsideDown ? 2 : 0;
@@ -260,6 +287,7 @@ std::optional<int> EvdevTouch::takePoseChange() {
 }
 
 EvdevTouch::~EvdevTouch() {
+    if (originalDelay_ >= 0) writeSysfs("delay", std::to_string(originalDelay_).c_str());
     if (restoreEnable_) writeSysfs("enable", "0");  // as Kobo's reader left it
     if (gyroFd_ >= 0) close(gyroFd_);
     if (coverFd_ >= 0) close(coverFd_);
@@ -480,10 +508,13 @@ std::optional<std::variant<Tap, core::GestureEvent>> EvdevTouch::waitForEvent(in
         for (int k : keyFds_)
             if (count < 9) pfds[count++] = {k, POLLIN, 0};
         if (gyroFd_ >= 0) pfds[count++] = {gyroFd_, POLLIN, 0};
-        // Wake at least every 250 ms to check the power key's interrupt count (see power_irq.h)
-        // and the sleep cover.
-        const bool watching = powerIrqCount_ >= 0 || coverFd_ >= 0 || gyroAbs_;
-        const int slice = watching ? std::min(remaining, 250) : remaining;
+        // Wake regularly to check the power key's interrupt count (see power_irq.h), the sleep cover
+        // and the tilt sensor: every 250 ms while the game is in use, every second once it has
+        // been left alone for a while (fewer wake-ups: a little less battery).
+        const bool watching = powerIrqCount_ >= 0 || coverFd_ >= 0 || (gyroFd_ >= 0 && tiltOn_);
+        const auto idleFor = std::chrono::steady_clock::now() - lastActivity_;
+        const int every = idleFor < std::chrono::seconds(kBusySeconds) ? 250 : 1000;
+        const int slice = watching ? std::min(remaining, every) : remaining;
         int rc = poll(pfds, count, slice);
         if (powerIrqFired()) powerPressed_ = true;
         sampleAxes();
@@ -495,6 +526,7 @@ std::optional<std::variant<Tap, core::GestureEvent>> EvdevTouch::waitForEvent(in
             }
             coverWasClosed_ = closed;
         }
+        if (poseChange_) lastActivity_ = std::chrono::steady_clock::now();  // turning it is using it
         if (powerPressed_ || poseChange_) return std::nullopt;
         if (rc == 0 && slice < remaining) continue;  // just a power-check wake-up
         if (rc <= 0) return std::nullopt;  // timeout, or EINTR (SIGTERM path)

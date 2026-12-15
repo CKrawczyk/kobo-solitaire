@@ -70,6 +70,10 @@ void drawIcon(Renderer& r, Icon icon, Rect box, float strokePx, Gray shade) {
         case Icon::Finish:  // a tick
             p.line({5, 12.5f, 10, 17.5f, 19, 7});
             break;
+        case Icon::Turn:  // most of a circle, with an arrowhead: turn round
+            p.arc(12, 12, 8, -40, 230);
+            p.line({3.0f, 5.9f, 6.9f, 5.9f, 6.9f, 9.8f});  // the arrowhead, at the arc's end
+            break;
         case Icon::Settings:  // three sliders
             p.line({4, 6, 14, 6});
             p.line({18, 6, 20, 6});

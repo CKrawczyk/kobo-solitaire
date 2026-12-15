@@ -479,6 +479,10 @@ int shots(const std::string& out, const std::string& assets) {
     app.push(std::make_unique<ui::SettingsScreen>(app, core::Variant::Golf));
     rig.settle();
     rig.shot(out, "12d-settings-golf");
+    app.pop();
+    app.push(std::make_unique<ui::SettingsScreen>(app, core::Variant::Klondike, true));
+    rig.settle();
+    rig.shot(out, "12e-settings-screen-and-power");
     return 0;
 }
 

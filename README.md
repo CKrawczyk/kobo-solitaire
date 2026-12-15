@@ -23,7 +23,8 @@ should work, but they haven't been tried.
 - Tap a card, then where it should go; tap a card twice to send it to its foundation. Unlimited
   undo, and the game is saved after every move.
 - E-ink friendly: only the parts of the screen that change are refreshed.
-- Turns with the reader, like Kobo's own screens. TriPeaks plays in landscape.
+- Turns round with a tap on a button in the status line, or with the reader like Kobo's own
+  screens (a setting). TriPeaks plays in landscape.
 - A status line with the time and battery, and brightness on the left edge as in Kobo's books.
 - The power button and sleep cover save the game and put the Kobo to sleep as usual.
 
