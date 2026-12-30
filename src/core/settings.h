@@ -19,6 +19,8 @@ public:
     int spiderSuits = 4;   // suits in new Spider games: 1, 2 or 4
     bool freeCellAutoPlay = false;  // FreeCell: cards nothing could need go up by themselves
     bool bakersGame = false;        // FreeCell: build down in the same suit (Baker's Game)
+    int scorpionDownColumns = 4;    // Scorpion: columns dealt with face-down cards (3: Scorpion II)
+    bool scorpionWasp = false;      // Scorpion: any card may go on an empty column (Wasp)
     // How the screen is turned round: with the reader (tilt sensor on), with a button in the
     // status line (sensor off: saves power), or not at all.
     enum class TurnScreen { WithReader, Button, Never };

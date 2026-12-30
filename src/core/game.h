@@ -56,7 +56,9 @@
 //                stock, dealt one each onto the first three columns at any time. Build down in
 //                the same suit; any face-up card moves with everything on top of it, as in Yukon;
 //                only a King (with what's on it) on an empty column. A King-to-Ace run of one suit
-//                is removed, as in Spider; four of them win.
+//                is removed, as in Spider; four of them win. Variations: newScorpion(seed, 3) puts
+//                the face-down cards in the first three columns only (Scorpion II); setWasp(true)
+//                lets any card (with what's on it) go on an empty column (Wasp).
 //   Forty Thieves - two decks: 10 columns of 4 cards, all face up; 8 foundations up by suit from
 //                Ace. Build down in the same suit, one card at a time (a run moves only if it could
 //                go card by card through empty columns); any card on an empty column. The other
@@ -160,7 +162,7 @@ public:
     static Game newTriPeaks(uint32_t seed);
     static Game newGolf(uint32_t seed);
     static Game newYukon(uint32_t seed);
-    static Game newScorpion(uint32_t seed);
+    static Game newScorpion(uint32_t seed, int downColumns = 4);
     static Game newFortyThieves(uint32_t seed);
     // A game in a given position (tests and tools). Card count is not checked here.
     static Game withLayout(Variant v, Layout l, int drawCount = 3);
@@ -200,6 +202,11 @@ public:
     void setAutoPlay(bool on) { autoPlay_ = on; }
     // FreeCell: build down in the same suit (Baker's Game) instead of alternating colours.
     void setBakersGame(bool on) { bakersGame_ = on; }
+    // Scorpion: any card, not just a King, may go on an empty column (Wasp).
+    void setWasp(bool on) { wasp_ = on; }
+    bool wasp() const { return wasp_; }
+    // Whether only a King (or a pile starting with one) may go on an empty column.
+    bool kingsOnlyOnEmpty() const { return kingsOnEmpty(variant_) && !(variant_ == Variant::Scorpion && wasp_); }
     bool bakersGame() const { return bakersGame_; }
     // Whether columns are built down in the same suit (Scorpion, Forty Thieves, Baker's Game).
     bool buildsBySuit() const {
@@ -260,7 +267,7 @@ public:
         Game g;
         g.variant_ = variant_; g.seed_ = seed_; g.drawCount_ = drawCount_;
         g.startedDrawThree_ = startedDrawThree_; g.suits_ = suits_; g.autoPlay_ = autoPlay_;
-        g.mixedRuns_ = mixedRuns_; g.kingAceWrap_ = kingAceWrap_; g.bakersGame_ = bakersGame_;
+        g.mixedRuns_ = mixedRuns_; g.kingAceWrap_ = kingAceWrap_; g.bakersGame_ = bakersGame_; g.wasp_ = wasp_;
         g.layout_ = layout_;
         return g;
     }
@@ -295,6 +302,7 @@ private:
     bool mixedRuns_ = true;
     bool kingAceWrap_ = true;
     bool bakersGame_ = false;
+    bool wasp_ = false;
     Layout layout_;
     std::vector<Layout> history_;
 };

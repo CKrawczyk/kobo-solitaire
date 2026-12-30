@@ -69,7 +69,7 @@ std::string describeGame(const Game& g) {
             return "Spider, " + std::to_string(g.suits()) + (g.suits() == 1 ? " suit" : " suits");
         case Variant::FreeCell: return g.bakersGame() ? "FreeCell (Baker's Game)" : "FreeCell";
         case Variant::Yukon: return "Yukon";
-        case Variant::Scorpion: return "Scorpion";
+        case Variant::Scorpion: return g.wasp() ? "Scorpion (Wasp)" : "Scorpion";
         case Variant::FortyThieves: return "Forty Thieves";
         case Variant::Pyramid: return "Pyramid";
         case Variant::TriPeaks: return "TriPeaks";
@@ -220,18 +220,19 @@ Game Game::newYukon(uint32_t seed) {
     return g;
 }
 
-Game Game::newScorpion(uint32_t seed) {
-    // 7 columns of 7, row by row; in the first four columns the top three cards are face down.
-    // The last three cards are the stock.
+Game Game::newScorpion(uint32_t seed, int downColumns) {
+    // 7 columns of 7, row by row; in the first four columns (Scorpion II: three) the top three
+    // cards are face down. The last three cards are the stock.
     Game g;
     g.variant_ = Variant::Scorpion;
     g.seed_ = seed;
     g.drawCount_ = 1;
     g.startedDrawThree_ = false;
+    const size_t down = downColumns == 3 ? 3 : 4;
     std::vector<Card> deck = shuffledDeck(seed);
     for (size_t i = 0; i < 49; ++i) {
         const size_t row = i / 7, col = i % 7;
-        deck[i].faceUp = !(row < 3 && col < 4);
+        deck[i].faceUp = !(row < 3 && col < down);
         g.layout_.tableau[col].push_back(deck[i]);
     }
     g.layout_.stock.assign(deck.begin() + 49, deck.end());
@@ -633,7 +634,7 @@ bool Game::canPick(PileRef from, int index) const {
 }
 
 bool Game::fitsOnTableau(const Card& moving, const std::vector<Card>& dest) const {
-    if (dest.empty()) return !kingsOnEmpty(variant_) || moving.rank == 13;
+    if (dest.empty()) return !kingsOnlyOnEmpty() || moving.rank == 13;
     const Card& top = dest.back();
     if (!top.faceUp || !follows(moving.rank, top.rank)) return false;
     if (buildsBySuit()) return top.suit == moving.suit;

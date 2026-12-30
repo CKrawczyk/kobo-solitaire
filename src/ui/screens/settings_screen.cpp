@@ -37,6 +37,13 @@ void SettingsScreen::layout() {
         if (game_ == Variant::TriPeaks)
             add("King and Ace", {"Next to each other", "Not next to each other"}, s.triPeaksWrap ? 0 : 1,
                 [](core::Settings& c, int i) { c.triPeaksWrap = i == 0; });
+        if (game_ == Variant::Scorpion) {
+            add("Face-down cards (for new games)", {"First four columns", "First three (Scorpion II)"},
+                s.scorpionDownColumns == 3 ? 1 : 0,
+                [](core::Settings& c, int i) { c.scorpionDownColumns = i == 1 ? 3 : 4; });
+            add("On an empty column", {"Kings only", "Any card (Wasp)"}, s.scorpionWasp ? 1 : 0,
+                [](core::Settings& c, int i) { c.scorpionWasp = i == 1; });
+        }
         if (game_ == Variant::FreeCell)
             add("Build down", {"Alternating colours", "By suit (Baker's Game)"}, s.bakersGame ? 1 : 0,
                 [](core::Settings& c, int i) { c.bakersGame = i == 1; });

@@ -525,7 +525,7 @@ void BoardView::draw(Renderer& r, const Theme& t, const Game& game,
         if (cards.empty()) {
             // "K" where only a King may go (Klondike, Double Klondike, Yukon, Scorpion).
             drawSlot(r, t, {tableauX(game, c), tableauTop(game), g_.cardW, g_.cardH},
-                     core::kingsOnEmpty(game.variant()) ? "K" : "");
+                     game.kingsOnlyOnEmpty() ? "K" : "");
             continue;
         }
         for (int i = 0; i < static_cast<int>(cards.size()); ++i) {

@@ -26,6 +26,7 @@ AppShell::AppShell(Renderer& r, ui::Theme theme, persist::Paths paths, DisplayIn
             game_.setMixedRuns(settings_.spiderMixedRuns);
     game_.setKingAceWrap(settings_.kingAceWrap(game_.variant()));
     game_.setBakersGame(settings_.bakersGame);
+    game_.setWasp(settings_.scorpionWasp);
             haveGame_ = true;
         } catch (const std::exception& e) {
             std::fprintf(stderr, "game.json rejected: %s\n", e.what());
@@ -40,6 +41,7 @@ void AppShell::applySettings() {
     game_.setMixedRuns(settings_.spiderMixedRuns);
     game_.setKingAceWrap(settings_.kingAceWrap(game_.variant()));
     game_.setBakersGame(settings_.bakersGame);
+    game_.setWasp(settings_.scorpionWasp);
     ui::applyScreenRefreshInterval(renderer_, settings_.screenRefreshInterval);
 }
 
@@ -62,7 +64,7 @@ void AppShell::startNewGame(core::Variant v) {
         case core::Variant::TriPeaks: game_ = core::Game::newTriPeaks(seed); break;
         case core::Variant::Golf: game_ = core::Game::newGolf(seed); break;
         case core::Variant::Yukon: game_ = core::Game::newYukon(seed); break;
-        case core::Variant::Scorpion: game_ = core::Game::newScorpion(seed); break;
+        case core::Variant::Scorpion: game_ = core::Game::newScorpion(seed, settings_.scorpionDownColumns); break;
         case core::Variant::FortyThieves: game_ = core::Game::newFortyThieves(seed); break;
         case core::Variant::Demon: game_ = core::Game::newDemon(seed, settings_.klondikeDraw); break;
         case core::Variant::DoubleKlondike:
@@ -73,6 +75,7 @@ void AppShell::startNewGame(core::Variant v) {
     game_.setMixedRuns(settings_.spiderMixedRuns);
     game_.setKingAceWrap(settings_.kingAceWrap(game_.variant()));
     game_.setBakersGame(settings_.bakersGame);
+    game_.setWasp(settings_.scorpionWasp);
     haveGame_ = true;
     saveGame();
 }

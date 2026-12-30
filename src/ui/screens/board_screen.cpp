@@ -44,6 +44,7 @@ std::vector<std::string> BoardScreen::gameTexts() const {
     if (v == Variant::Spider) mode = plural(game.suits(), "suit", "suits");
     else if (core::isKlondikeFamily(v) || v == Variant::Demon) mode = game.drawCount() == 3 ? "Draw 3" : "Draw 1";
     else if (v == Variant::FreeCell && game.bakersGame()) mode = "Baker's Game";
+    else if (v == Variant::Scorpion && game.wasp()) mode = "Wasp";
     std::string progress = v == Variant::Pyramid
                                ? "Pass " + std::to_string(game.layout().passes) + " of " + std::to_string(core::kPyramidPasses)
                                : plural(game.moves(), "move", "moves");

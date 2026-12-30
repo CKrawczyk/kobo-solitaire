@@ -91,7 +91,10 @@ a King (with whatever is on it) goes into an empty column. Foundations top right
 cards are the stock (bottom right), dealt one each onto the first three columns whenever you tap
 it. Build down in the same suit; as in Yukon, any face-up card moves with everything on it, and
 only a King goes into an empty column. A finished King-to-Ace run of one suit goes to the bottom
-row, as in Spider; four of them win.
+row, as in Spider; four of them win. Two variations in Scorpion's Settings: **Face-down cards: First three
+(Scorpion II)** deals the face-down cards in the first three columns only (for new games), and
+**On an empty column: Any card (Wasp)** lets any card, with whatever is on it, go into an empty
+column.
 
 **Forty Thieves.** Two decks: ten columns of four cards, all face up, and eight foundations along
 the top next to the stock and waste. Build down in the same suit, one card at a time: a run moves

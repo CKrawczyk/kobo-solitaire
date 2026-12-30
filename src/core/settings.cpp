@@ -37,6 +37,8 @@ std::string Settings::toJson() const {
                 {"spiderMixedRuns", spiderMixedRuns},
                 {"golfWrap", golfWrap},
                 {"bakersGame", bakersGame},
+                {"scorpionDownColumns", scorpionDownColumns},
+                {"scorpionWasp", scorpionWasp},
                 {"turnScreen", turnScreen == TurnScreen::WithReader ? "reader"
                                : turnScreen == TurnScreen::Never    ? "never"
                                                                     : "button"},
@@ -63,6 +65,8 @@ Settings Settings::fromJson(const std::string& text) {
     s.spiderMixedRuns = j.value("spiderMixedRuns", true);
     s.golfWrap = j.value("golfWrap", true);
     s.bakersGame = j.value("bakersGame", false);
+    s.scorpionDownColumns = j.value("scorpionDownColumns", 4) == 3 ? 3 : 4;
+    s.scorpionWasp = j.value("scorpionWasp", false);
     const std::string turn = j.value("turnScreen", std::string("button"));
     s.turnScreen = turn == "reader" ? TurnScreen::WithReader : turn == "never" ? TurnScreen::Never : TurnScreen::Button;
     s.idleExitMinutes = j.value("idleExitMinutes", 5);

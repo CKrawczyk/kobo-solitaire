@@ -388,10 +388,11 @@ TEST_CASE("random play never loses or duplicates cards, and undo restores exactl
                  : (kind == 7) ? Game::newTriPeaks(seed)
                  : (kind == 8) ? Game::newGolf(seed)
                  : (kind == 9) ? Game::newYukon(seed)
-                 : (kind == 10) ? Game::newScorpion(seed)
+                 : (kind == 10) ? Game::newScorpion(seed, round % 2 ? 3 : 4)
                  : (kind == 11) ? Game::newFortyThieves(seed)
                                : Game::newKlondike(seed, round % 2 ? 3 : 1);
         if (kind == 3) g.setBakersGame(round % 2 == 1);
+        if (kind == 10) g.setWasp(round % 3 == 1);
         const auto startIds = cardIds(g);
         for (int step = 0; step < 300; ++step) {
             // Collect every legal action.
@@ -1034,6 +1035,28 @@ TEST_CASE("scorpion deal: 7 columns of 7, three face down in the first four, 3-c
     CHECK(g.pile(col(2)).size() == 8u);
     CHECK(g.pile(col(3)).size() == 7u);
     CHECK(!g.canDeal());
+}
+
+TEST_CASE("scorpion II and wasp: three face-down columns; any card on an empty column") {
+    Game g = Game::newScorpion(9, 3);
+    CHECK(totalCards(g) == 52);
+    CHECK(allDistinct(g));
+    for (int c = 0; c < 7; ++c)
+        for (int i = 0; i < 7; ++i)
+            CHECK(g.pile(col(c))[static_cast<size_t>(i)].faceUp == !(c < 3 && i < 3));
+
+    Layout l;
+    l.tableau[0] = {up(13, Suit::Hearts)};
+    l.tableau[1] = {up(6, Suit::Clubs), up(2, Suit::Hearts)};
+    Game s = Game::withLayout(Variant::Scorpion, l, 1);
+    CHECK(s.kingsOnlyOnEmpty());
+    CHECK(!s.canMove(col(1), 0, col(2)));     // a 6 on an empty column: Kings only...
+    s.setWasp(true);
+    CHECK(!s.kingsOnlyOnEmpty());
+    CHECK(s.canMove(col(1), 0, col(2)));      // ...but any card in Wasp (with the 2h on it)
+    REQUIRE(s.move(col(1), 0, col(2)));
+    CHECK(s.pile(col(2)).size() == 2u);
+    CHECK(s.withoutHistory().wasp());
 }
 
 TEST_CASE("scorpion: build by suit, any face-up card moves, King-to-Ace runs come off") {

@@ -97,7 +97,10 @@ std::vector<std::string> RulesScreen::paragraphs(Variant v) {
                     "Columns build down in the same suit. Any face-up card can be moved, taking every "
                     "card on top of it along, in order or not. A face-down card turns over once it's "
                     "uncovered.",
-                    "Only a King, with whatever is on it, can go into an empty column.",
+                    "Only a King, with whatever is on it, can go into an empty column (any card, with "
+                    "Wasp chosen in Settings).",
+                    "Settings can also deal the face-down cards in the first three columns only "
+                    "(Scorpion II), for new games.",
                     "The stock (bottom right) holds three cards. Tap it, at any time, to deal one onto "
                     "each of the first three columns.",
                     pickUp};
